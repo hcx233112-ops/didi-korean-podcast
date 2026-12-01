@@ -3,6 +3,13 @@
   "channelName": "Luke's English Podcast",
   "videos": [
     {
+      "id": "CvT4RhDgMv4",
+      "title": "Living Away from Home / Life in Bangkok",
+      "published": "2026-12-01",
+      "thumbnail": "https://i.ytimg.com/vi/CvT4RhDgMv4/mqdefault.jpg",
+      "duration": 5053
+    },
+    {
       "id": "-3LpSHCqh30",
       "title": "Sick in France",
       "published": "2026-11-20",
@@ -1044,13 +1051,6 @@
       "published": "2024-01-15",
       "thumbnail": "https://i.ytimg.com/vi/EePWqq52uHY/mqdefault.jpg",
       "duration": 5026
-    },
-    {
-      "id": "XNlEn9OS0E4",
-      "title": "Welcome Back / Your English in 2024 with LEP",
-      "published": "2024-01-08",
-      "thumbnail": "https://i.ytimg.com/vi/XNlEn9OS0E4/mqdefault.jpg",
-      "duration": 7078
     }
   ]
 }
