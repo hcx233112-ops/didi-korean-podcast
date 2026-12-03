@@ -10,9 +10,11 @@ from automation_common import NO_WINDOW, ProcessLock
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def already_running(name):
+def already_running(name, exclude=None):
     executable = str(ROOT / name).replace("'", "''")
-    script = f"@(Get-CimInstance Win32_Process | Where-Object {{ $_.ExecutablePath -eq '{executable}' }}).Count"
+    # claude-remote runs this same cloudflared.exe with its own --config; that process is not our tunnel.
+    extra = f" -and $_.CommandLine -and $_.CommandLine -notlike '*{exclude}*'" if exclude else ""
+    script = f"@(Get-CimInstance Win32_Process | Where-Object {{ $_.ExecutablePath -eq '{executable}'{extra} }}).Count"
     result = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True, timeout=15, creationflags=NO_WINDOW)
     if result.returncode:
         raise RuntimeError("无法检查音频服务进程")
@@ -25,8 +27,8 @@ def main():
         return 0
     children = []
     try:
-        for name, arguments in [("caddy.exe", ["run", "--config", str(ROOT / "Caddyfile")]), ("cloudflared.exe", ["tunnel", "run"])]:
-            if already_running(name):
+        for name, arguments, exclude in [("caddy.exe", ["run", "--config", str(ROOT / "Caddyfile")], None), ("cloudflared.exe", ["tunnel", "run"], "--config")]:
+            if already_running(name, exclude):
                 continue
             # Persistent logs capture early startup failures even under pythonw.
             log_path = ROOT / "logs" / (name + ".log")
