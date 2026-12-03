@@ -28,7 +28,11 @@ export function PerfProbe() {
       frame = requestAnimationFrame(loop)
     }
     frame = requestAnimationFrame(loop)
-    const rate = (list: typeof frames) => list.length < 2 ? 0 : Math.round((list.length - 1) * 1000 / (list[list.length - 1].t - list[0].t))
+    const rate = (list: typeof frames) => {
+      if (list.length < 2) return 0
+      const span = list[list.length - 1].t - list[0].t
+      return span > 0 ? Math.round((list.length - 1) * 1000 / span) : 0
+    }
     const show = setInterval(() => setStats({
       still: rate(frames.filter(f => !f.scrolling)), scrolling: rate(frames.filter(f => f.scrolling)), janks: janks.length,
       render: renders.length ? Math.round(renders.reduce((sum, r) => sum + r.ms, 0) / renders.length) : 0,

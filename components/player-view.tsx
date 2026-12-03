@@ -129,8 +129,9 @@ function SeekBar({ elapsed, duration, onSeek }: { elapsed: number; duration: num
       <input type="range" className="seek relative" min="0" max="1" step="0.001" value={value} aria-label="播放进度"
         aria-valuetext={`${formatTime(value * duration)} / ${formatTime(duration)}`}
         onPointerDown={() => setDrag(value)}
+        onTouchMove={e => { if (drag !== null) e.stopPropagation() }}
         onChange={e => { const v = Number(e.target.value); if (drag === null) onSeek(v, true); else { setDrag(v); onSeek(v, false) } }}
-        onPointerUp={e => end(Number((e.target as HTMLInputElement).value))}
+        onPointerUp={e => { if (drag !== null) end(Number((e.target as HTMLInputElement).value)) }}
         // An interrupted drag must still release the player's seeking state.
         onPointerCancel={() => { if (drag !== null) end(drag) }} onBlur={() => { if (drag !== null) end(drag) }} />
       <div className="flex justify-between text-[12px] tabular-nums mt-0.5" style={{ color: 'var(--text-2)' }}>

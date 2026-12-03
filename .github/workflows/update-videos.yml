@@ -17,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Fetch videos for all channels
         env:
@@ -32,6 +34,12 @@ jobs:
             echo "Nothing to commit"
           else
             git commit -m "chore: update videos $(date -u +%Y-%m-%d)"
-            git pull --rebase origin main
-            git push
+            for attempt in 1 2 3 4; do
+              if git pull --rebase origin main && git push; then
+                exit 0
+              fi
+              git rebase --abort 2>/dev/null || true
+              sleep $((attempt * 5))
+            done
+            exit 1
           fi

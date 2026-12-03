@@ -107,3 +107,16 @@ test('the daily sentence stays put while other sentences come and go', () => {
   for (const other of items) if (other !== pick) assert.equal(library.pickOfDay(items.filter(i => i !== other), '2026-11-27'), pick)
   assert.equal(library.pickOfDay([], '2026-11-27'), null)
 })
+
+test('ultra-short segments do not immediately pause at their own start in loop mode', () => {
+  const tiny = [{ start: 10, end: 10.04 }]
+  assert.deepEqual(drill.drillStep('loop', tiny, 0, 10), { kind: 'none' })
+  assert.equal(drill.drillStep('loop', tiny, 0, 10.04).kind, 'pause')
+})
+
+test('phraseKey and phraseRecord clamp malformed timestamps', () => {
+  assert.equal(phrases.phraseKey('abcdefghijk', -5), 'abcdefghijk@0')
+  assert.equal(phrases.phraseKey('abcdefghijk', NaN), 'abcdefghijk@0')
+  const rec = phrases.phraseRecord({ start: -1, end: Infinity, ko: '안녕', zh: '' })
+  assert.deepEqual([rec.start, rec.end], [0, 0])
+})

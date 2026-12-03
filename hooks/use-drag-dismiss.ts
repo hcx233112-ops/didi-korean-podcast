@@ -27,6 +27,7 @@ export function useDragDismiss<T extends HTMLElement>(onDismiss: () => void, can
     let x0 = 0, y0 = 0, lastY = 0, lastT = 0, velocity = 0, distance = 0
     handlers.current = {
       start: e => {
+        if (state === 'drag' && e.touches.length !== 1) { setDragging(false); setOffset(0) }
         state = 'idle'
         if (e.touches.length !== 1 || !latest.current.canStart(e.target as Element)) return
         const t = e.touches[0]

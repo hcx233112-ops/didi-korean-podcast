@@ -40,7 +40,8 @@ export function drillStep(mode: DrillMode, segments: Span[], idx: number, time: 
   const seg = segments[idx]
   // Before the sentence is just the gap leading into it; seeks re-anchor through their own event.
   if (time > seg.end + 1.5) return { kind: 'anchor' }
-  if (time < seg.end - EARLY) return { kind: 'none' }
+  const stopAt = seg.end - seg.start > EARLY ? seg.end - EARLY : seg.end
+  if (time < stopAt) return { kind: 'none' }
   if (mode === 'loop') return { kind: 'pause', waitMs: LOOP_GAP_MS, resumeAt: seg.start, next: idx }
   return { kind: 'pause', waitMs: shadowGapMs(seg, scale), resumeAt: null, next: idx + 1 }
 }

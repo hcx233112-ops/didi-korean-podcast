@@ -43,9 +43,9 @@ function remaining(video: Video, detail?: ProgressDetail) {
   return detail ? `还剩 ${formatDuration(Math.max(0, total - detail.pos))}` : formatDuration(total)
 }
 
-function shortDate(published: string) {
+function shortDate(published: string, currentYear: number | null) {
   const [y, m, d] = published.split('-').map(Number)
-  return y === new Date().getFullYear() ? `${m}月${d}日` : `${y}年${m}月${d}日`
+  return currentYear !== null && y === currentYear ? `${m}月${d}日` : `${y}年${m}月${d}日`
 }
 
 function Cover({ src, size, radius = 14, className = '' }: { src: string; size: number; radius?: number; className?: string }) {
@@ -70,8 +70,8 @@ function SectionTitle({ children, extra }: { children: React.ReactNode; extra?: 
   )
 }
 
-function ContinueCard({ video, detail, resume, isCurrent, playing, onPlay }: {
-  video: Video; detail?: ProgressDetail; resume: boolean; isCurrent: boolean; playing: boolean; onPlay: (v: Video) => void
+function ContinueCard({ video, detail, resume, isCurrent, playing, currentYear, onPlay }: {
+  video: Video; detail?: ProgressDetail; resume: boolean; isCurrent: boolean; playing: boolean; currentYear: number | null; onPlay: (v: Video) => void
 }) {
   const p = progressOf(detail)
   const label = isCurrent && playing ? `暂停 ${video.title}` : resume ? `继续播放 ${video.title}` : `开始收听 ${video.title}`
@@ -89,7 +89,7 @@ function ContinueCard({ video, detail, resume, isCurrent, playing, onPlay }: {
           <div className="mt-3 h-[4px] rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,.14)' }}>
             <div className="h-full rounded-full" style={{ width: `${Math.round(p * 100)}%`, background: 'var(--accent)', transition: 'width .4s' }} />
           </div>
-          <p className="text-[12px] mt-1.5 tabular-nums" style={{ color: 'var(--text-2)' }}>{remaining(video, detail) || shortDate(video.published)}</p>
+          <p className="text-[12px] mt-1.5 tabular-nums" style={{ color: 'var(--text-2)' }}>{remaining(video, detail) || shortDate(video.published, currentYear)}</p>
         </div>
         <span className="relative w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 shadow-lg" style={{ background: '#fff', color: '#000' }}>
           {isCurrent && playing ? <PauseIcon size={20} /> : <PlayIcon size={20} className="ml-0.5" />}
@@ -122,8 +122,8 @@ function ContinueSkeleton() {
   return <div className="px-5"><div className="skeleton rounded-[26px]" style={{ height: 128 }} /></div>
 }
 
-const VideoRow = memo(function VideoRow({ video, channelLabel, isCurrent, playing, isFav, detail, note, onPlay, onToggleFav, onResetProgress }: {
-  video: Video; channelLabel?: string; isCurrent: boolean; playing: boolean; isFav: boolean; detail?: ProgressDetail; note?: string
+const VideoRow = memo(function VideoRow({ video, channelLabel, currentYear, isCurrent, playing, isFav, detail, note, onPlay, onToggleFav, onResetProgress }: {
+  video: Video; channelLabel?: string; currentYear: number | null; isCurrent: boolean; playing: boolean; isFav: boolean; detail?: ProgressDetail; note?: string
   onPlay: (v: Video) => void; onToggleFav: (id: string) => void; onResetProgress: (id: string) => void
 }) {
   const p = progressOf(detail)
@@ -142,7 +142,7 @@ const VideoRow = memo(function VideoRow({ video, channelLabel, isCurrent, playin
           <p className="text-[12px] mt-1 flex items-center gap-1.5 tabular-nums" style={{ color: 'var(--text-3)' }}>
             {isCurrent && playing && <Equalizer />}
             {channelLabel && <span>{channelLabel} ·</span>}
-            <span>{shortDate(video.published)}</span>
+            <span>{shortDate(video.published, currentYear)}</span>
             {!done && (video.duration || detail) ? <span>· {detail && p > 0 ? remaining(video, detail) : formatTime(video.duration ?? detail?.dur ?? 0)}</span> : null}
           </p>
           {note && <p className="text-[12px] mt-1 line-clamp-1 italic" style={{ color: 'var(--text-3)' }}>{note}</p>}
@@ -175,6 +175,7 @@ export const HomeView = memo(function HomeView(props: Props) {
   const [searching, setSearching] = useState(false)
   const deferredQuery = useDeferredValue(query)
   const now = useMemo(() => new Date(props.now), [props.now])
+  const currentYear = hydrated ? now.getFullYear() : null
 
   const sections = useMemo(() => {
     if (!hydrated) return null
@@ -235,7 +236,7 @@ export const HomeView = memo(function HomeView(props: Props) {
       <div className="mt-5">
         {!sections ? <ContinueSkeleton /> : sections.cont && (
           <ContinueCard video={sections.cont.video} detail={details[sections.cont.video.id]} resume={sections.cont.resume}
-            isCurrent={currentId === sections.cont.video.id} playing={playing} onPlay={props.onContinue} />
+            isCurrent={currentId === sections.cont.video.id} playing={playing} currentYear={currentYear} onPlay={props.onContinue} />
         )}
       </div>
 
@@ -245,7 +246,7 @@ export const HomeView = memo(function HomeView(props: Props) {
             className="tap w-full flex items-center gap-3 p-3 rounded-2xl text-left" style={{ background: 'var(--accent-soft)' }}>
             <Cover src={fresh.thumbnail} size={44} radius={10} />
             <div className="flex-1 min-w-0">
-              <p className="text-[11px] font-bold tracking-wider" style={{ color: 'var(--accent)' }}>NEW · {[shortName(fresh.channel), shortDate(fresh.published)].filter(Boolean).join(' · ')}</p>
+              <p className="text-[11px] font-bold tracking-wider" style={{ color: 'var(--accent)' }}>NEW · {[shortName(fresh.channel), shortDate(fresh.published, currentYear)].filter(Boolean).join(' · ')}</p>
               <p className="text-[14px] font-semibold truncate">{fresh.title}</p>
             </div>
             <PlayIcon size={18} className="mr-1" />
@@ -285,7 +286,7 @@ export const HomeView = memo(function HomeView(props: Props) {
             <div className="flex-1 min-w-0">
               <p className="text-[12px] font-semibold flex items-center gap-1" style={{ color: 'var(--accent)' }}><ShuffleIcon /> 今天听这个</p>
               <p className="text-[15px] font-semibold leading-snug line-clamp-2 mt-1">{sections.pick.title}</p>
-              <p className="text-[12px] mt-1" style={{ color: 'var(--text-3)' }}>{shortDate(sections.pick.published)} · {remaining(sections.pick)}</p>
+              <p className="text-[12px] mt-1" style={{ color: 'var(--text-3)' }}>{shortDate(sections.pick.published, currentYear)} · {remaining(sections.pick)}</p>
             </div>
           </button>
         </section>
@@ -353,7 +354,7 @@ export const HomeView = memo(function HomeView(props: Props) {
           <div key={group.key}>
             <p className="px-5 pt-5 pb-1 text-[12px] font-semibold tracking-wide" style={{ color: 'var(--text-3)' }}>{group.label}</p>
             {group.videos.map(v => (
-              <VideoRow key={v.id} video={v} channelLabel={channelFilter ? undefined : shortName(v.channel)} isCurrent={currentId === v.id} playing={currentId === v.id && playing}
+              <VideoRow key={v.id} video={v} channelLabel={channelFilter ? undefined : shortName(v.channel)} currentYear={currentYear} isCurrent={currentId === v.id} playing={currentId === v.id && playing}
                 isFav={favorites.has(v.id)} detail={details[v.id]} note={notes[v.id]}
                 onPlay={onPlay} onToggleFav={props.onToggleFav} onResetProgress={props.onResetProgress} />
             ))}

@@ -4,11 +4,14 @@ import json
 import os
 import re
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from automation_common import atomic_json  # noqa: E402
 from video_titles import clean_title  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -19,8 +22,18 @@ API = "https://www.googleapis.com/youtube/v3/"
 
 def api(endpoint, **params):
     url = API + endpoint + "?" + urllib.parse.urlencode({**params, "key": os.environ["YOUTUBE_API_KEY"]})
-    with urllib.request.urlopen(url, timeout=30) as response:
-        return json.load(response)
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (429, 500, 502, 503, 504) or attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
 
 
 def fetch_playlist(playlist_id, lang):
@@ -49,7 +62,7 @@ def fetch_durations(video_ids):
     durations = {}
     for i in range(0, len(video_ids), 50):
         for item in api("videos", part="contentDetails", id=",".join(video_ids[i:i + 50]))["items"]:
-            durations[item["id"]] = parse_duration(item["contentDetails"]["duration"])
+            durations[item["id"]] = parse_duration(item.get("contentDetails", {}).get("duration"))
     return durations
 
 
@@ -82,7 +95,7 @@ def update_channel(channel):
     if old_count > 0 and len(videos) < old_count - 5:
         print(f"⚠️  {channel['name']}: 视频数从 {old_count} 降至 {len(videos)}，跳过本次更新")
         return
-    out.write_text(json.dumps({"channelId": channel["channelId"], "channelName": channel["name"], "videos": videos}, ensure_ascii=False, indent=2), encoding="utf-8")
+    atomic_json(out, {"channelId": channel["channelId"], "channelName": channel["name"], "videos": videos}, indent=2)
     print(f"{channel['name']}: {len(videos)} videos (was {old_count})")
 
 
@@ -101,7 +114,7 @@ def update_avatars(channels):
         except Exception as exc:
             print(f"{channel['id']}: avatar fetch failed: {exc}")
     if changed:
-        CHANNELS_FILE.write_text(json.dumps(channels, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        atomic_json(CHANNELS_FILE, channels, indent=2)
 
 
 def main():

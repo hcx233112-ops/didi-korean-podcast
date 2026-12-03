@@ -18,6 +18,7 @@ sys.stderr.reconfigure(encoding="utf-8")
 
 TRANSCRIPTS_DIR = Path(__file__).parent.parent / "public" / "data" / "transcripts"
 WORKERS = 6  # 并发请求数（dict-chrome-ex 端点，6 并发实测不触发限流）
+TIME_BUDGET_SECONDS = 60 * 60
 
 
 def gtrans(text, source="ko"):
@@ -83,10 +84,11 @@ def process_file(path, data):
     return translated, failed
 
 
-def main():
+def main(clock=time.monotonic):
     files   = sorted(TRANSCRIPTS_DIR.glob("*.json"))
     total   = len(files)
-    done = skipped = failed_files = translated_segments = failed_segments = 0
+    done = skipped = failed_files = deferred = translated_segments = failed_segments = 0
+    started = clock()
 
     print(f"共 {total} 个文件，开始补翻译...\n", flush=True)
 
@@ -96,6 +98,9 @@ def main():
             segs = data.get("segments", [])
             if not segs or not needs_translation(segs):
                 skipped += 1
+                continue
+            if clock() - started >= TIME_BUDGET_SECONDS:
+                deferred += 1
                 continue
             translated, failed = process_file(f, data)
             translated_segments += translated
@@ -109,7 +114,7 @@ def main():
             failed_files += 1
             print(f"失败: {e}", flush=True)
 
-    print(f"\n完成 {done} 个，跳过 {skipped} 个，失败 {failed_files} 个；翻译成功 {translated_segments} 段，失败 {failed_segments} 段", flush=True)
+    print(f"\n完成 {done} 个，跳过 {skipped} 个，失败 {failed_files} 个，延后 {deferred} 个；翻译成功 {translated_segments} 段，失败 {failed_segments} 段", flush=True)
     return 1 if failed_files else 0
 
 

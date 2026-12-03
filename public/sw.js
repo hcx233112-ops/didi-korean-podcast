@@ -1,28 +1,33 @@
 const PREFIX = 'didi-podcast-'
-const CACHE = PREFIX + 'v2'
-const MAX_ENTRIES = 320
+const DATA_CACHE = PREFIX + 'data-v3'
+const STATIC_CACHE = PREFIX + 'static-v3'
+const ACTIVE_CACHES = new Set([DATA_CACHE, STATIC_CACHE])
+const MAX_DATA_ENTRIES = 320
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting())
 })
 self.addEventListener('activate', (event) => {
   event.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(key => key.startsWith(PREFIX) && key !== CACHE).map(key => caches.delete(key))))
+    .then(keys => Promise.all(keys.filter(key => key.startsWith(PREFIX) && !ACTIVE_CACHES.has(key)).map(key => caches.delete(key))))
     .then(() => self.clients.claim()))
 })
 
-async function remember(cache, request, response) {
+async function remember(cache, request, response, maxEntries = 0) {
   if (!response.ok) return
   try {
     await cache.put(request, response.clone())
-    const keys = await cache.keys()
-    await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_ENTRIES)).map(key => cache.delete(key)))
+    if (maxEntries > 0) {
+      const keys = await cache.keys()
+      await Promise.all(keys.slice(0, Math.max(0, keys.length - maxEntries)).map(key => cache.delete(key)))
+    }
   } catch { /* A full/disabled cache must not break playback. */ }
 }
 
-async function network(request) {
+async function network(request, timeoutMs = 6000) {
+  if (!timeoutMs) return fetch(request)
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 6000)
+  const timeout = setTimeout(() => controller.abort(), timeoutMs)
   try { return await fetch(request, { signal: controller.signal }) }
   finally { clearTimeout(timeout) }
 }
@@ -41,12 +46,11 @@ self.addEventListener('fetch', (event) => {
   const isData = url.pathname.startsWith('/data/')
   const isStatic = url.pathname.startsWith('/_next/static/')
   if (!isData && !isStatic) return
-  // A network-first video list is fresh even on the first visit after publication.
-  // Transcript revalidation is covered by waitUntil, including the cache write.
-  const cachePromise = caches.open(CACHE).catch(() => null)
-  const fresh = isData ? network(request).then(async response => {
+  // Keep /_next/static/* separate so FIFO transcript eviction never drops page bundles.
+  const cachePromise = caches.open(isData ? DATA_CACHE : STATIC_CACHE).catch(() => null)
+  const fresh = isData ? network(request, 6000).then(async response => {
     const cache = await cachePromise
-    if (cache) await remember(cache, request, response)
+    if (cache) await remember(cache, request, response, MAX_DATA_ENTRIES)
     return response
   }).catch(() => null) : null
   if (fresh) event.waitUntil(fresh.then(() => undefined))
@@ -60,8 +64,8 @@ self.addEventListener('fetch', (event) => {
     if (cached) return cached
     if (fresh) return await fresh || offline()
     try {
-      const response = await network(request)
-      if (cache) await remember(cache, request, response)
+      const response = await network(request, 0)
+      if (cache) await remember(cache, request, response, 0)
       return response
     } catch { return offline() }
   })())

@@ -2,7 +2,7 @@
 """无窗口运行 update-transcripts.bat，由 Task Scheduler 用 pythonw 调用，避免弹控制台窗口。"""
 import os, subprocess, sys
 from pathlib import Path
-from automation_common import ProcessLock, write_status
+from automation_common import NO_WINDOW, ProcessLock, write_status
 
 if sys.stdout is None:
     sys.stdout = open(os.devnull, "w", encoding="utf-8")
@@ -11,6 +11,8 @@ if sys.stderr is None:
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 bat = os.path.join(ROOT, "scripts", "update-transcripts.bat")
+
+
 def rotate_log(path, max_bytes=200_000, keep_lines=1000):
     try:
         if path.stat().st_size > max_bytes:
@@ -18,6 +20,11 @@ def rotate_log(path, max_bytes=200_000, keep_lines=1000):
             path.write_text("\n".join(lines[-keep_lines:]) + "\n", encoding="utf-8")
     except OSError:
         pass
+
+
+def kill_tree(pid):
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, creationflags=NO_WINDOW, timeout=30)
 
 
 # CREATE_NO_WINDOW：不创建新控制台窗口
@@ -29,7 +36,15 @@ def main():
     try:
         rotate_log(Path(ROOT) / "transcript-log.txt")
         write_status("transcript", "running")
-        code = subprocess.run(["cmd", "/c", bat], cwd=ROOT, creationflags=0x08000000, timeout=3 * 3600).returncode
+        proc = subprocess.Popen(["cmd", "/c", bat], cwd=ROOT, creationflags=NO_WINDOW)
+        try:
+            code = proc.wait(timeout=3 * 3600)
+        except subprocess.TimeoutExpired:
+            # Kill the full cmd.exe subtree before releasing the repository lock.
+            kill_tree(proc.pid)
+            proc.kill()
+            proc.wait(timeout=30)
+            raise
         write_status("transcript", "success" if code == 0 else "failed", exit_code=code)
         return code
     except Exception as exc:

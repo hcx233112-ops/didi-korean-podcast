@@ -156,3 +156,45 @@ test('a full sentence book forgets its oldest removal to make room, and refuses 
     assert.equal(stored[`${id}@0`].value, false)
   }finally{app.cleanup();Object.assign(global,original)}
 })
+
+test('readLocalSync preserves intact phrases when one record is malformed or clock-skewed', () => {
+  const future = Date.now() + 86_400_000
+  const saved = {
+    version: 2,
+    favorites: { [id]: { value: true, updatedAt: future }, bad: { value: 'oops', updatedAt: 10 } },
+    progress: { [id]: { pos: 100, dur: 200, updatedAt: future } },
+    phrases: {
+      [`${id}@100`]: { value: true, start: 1, end: 2, text: '안녕', zh: '你好', updatedAt: future },
+      [`${id}@200`]: { value: true, start: -5, end: 2, text: '', zh: '', updatedAt: 10 },
+    },
+  }
+  const local = readLocalSync(storage({ 'podcast-sync-v2': JSON.stringify(saved) }))
+  assert.equal(local.favorites[id].value, true)
+  assert.equal(local.progress[id].pos, 100)
+  assert.equal(local.phrases[`${id}@100`].text, '안녕')
+  assert.equal(local.phrases[`${id}@200`], undefined)
+})
+
+test('keepalive sync supersedes an in-flight non-keepalive request so latest progress is sent', async () => {
+  const original={localStorage:global.localStorage,window:global.window,fetch:global.fetch}
+  global.localStorage=storage();global.window={addEventListener(){},removeEventListener(){}}
+  let aborted = false, posted = null
+  global.fetch = async (_url, options) => {
+    if (options.method === 'POST') {
+      posted = JSON.parse(options.body)
+      return { ok: true, json: async () => ({ ok: true, data: posted }) }
+    }
+    return new Promise((_resolve, reject) => {
+      options.signal.addEventListener('abort', () => { aborted = true; reject(new DOMException('Aborted', 'AbortError')) })
+    })
+  }
+  const app = harness()
+  try {
+    const api = app.render()
+    api.configureSecret('a'.repeat(32))
+    api.saveProgress(id, 420, 1000)
+    await api.syncNow(true)
+    assert.equal(aborted, true)
+    assert.equal(posted?.progress?.[id]?.pos, 420)
+  } finally { app.cleanup(); Object.assign(global, original) }
+})

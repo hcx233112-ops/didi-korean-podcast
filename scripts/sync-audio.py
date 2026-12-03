@@ -8,7 +8,7 @@
 import json, sys, shutil, subprocess, time, os, tempfile
 from datetime import datetime
 from pathlib import Path
-from automation_common import ProcessLock, write_status
+from automation_common import ProcessLock, find_exe, replace_with_retry, write_status
 from audio_validation import AudioValidator
 
 # pythonw 无控制台环境下 stdout/stderr 为 None，先容错再 reconfigure
@@ -36,29 +36,9 @@ AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 
 # ── 工具路径 ──────────────────────────────────────────────────────────────
 
-def find_exe(name: str) -> str:
-    found = shutil.which(name)
-    if found:
-        return found
-    fallbacks = {
-        "git": [
-            r"C:\Program Files\Git\bin\git.exe",
-            r"C:\Program Files (x86)\Git\bin\git.exe",
-        ],
-        "ffmpeg": [
-            r"C:\ffmpeg\bin\ffmpeg.exe",
-            r"C:\Program Files\ffmpeg\bin\ffmpeg.exe",
-        ],
-    }
-    for path in fallbacks.get(name, []):
-        if Path(path).exists():
-            return path
-    return name
-
-
 GIT    = find_exe("git")
 FFMPEG = find_exe("ffmpeg")
-FFPROBE = shutil.which("ffprobe") or str(Path(FFMPEG).with_name("ffprobe.exe"))
+FFPROBE = find_exe("ffprobe")
 VALIDATOR = AudioValidator(ROOT / "logs" / "audio-validation.log", FFPROBE)
 _lock = ProcessLock(LOCK_FILE)
 
@@ -112,7 +92,7 @@ def git_pull():
 def _git_pull_unlocked():
     log(f"git pull... (git={GIT})")
     r = subprocess.run(
-        [GIT, "pull", "--no-edit"],
+        [GIT, "pull", "--rebase", "--autostash", "--no-edit"],
         cwd=str(ROOT),
         capture_output=True,
         text=True,
@@ -122,6 +102,7 @@ def _git_pull_unlocked():
         timeout=120,
     )
     if r.returncode != 0:
+        subprocess.run([GIT, "rebase", "--abort"], cwd=str(ROOT), capture_output=True, creationflags=NO_WINDOW, timeout=30)
         raise RuntimeError(f"git pull 失败: {r.stderr.strip()}")
     changed = "Already up to date." not in r.stdout
     log(f"git pull 完成{'（有更新）' if changed else '（已是最新）'}")
@@ -188,7 +169,7 @@ def download(video_id: str, expected_duration=0) -> str:
         validator = AudioValidator(ROOT / "logs" / "unused-validation.log", FFPROBE)
         if result or not validator.valid(candidate, expected_duration):
             return "fail"
-        os.replace(candidate, out)
+        replace_with_retry(candidate, out)
         return "ok"
 
 
@@ -238,6 +219,13 @@ def check_deps():
 
 # ── 主流程 ────────────────────────────────────────────────────────────────
 
+def cleanup_staging():
+    if not STAGING_DIR.exists():
+        return
+    for entry in STAGING_DIR.glob("download-*"):
+        shutil.rmtree(entry, ignore_errors=True)
+
+
 def main():
     rotate_log()
     log("===== sync-audio 开始 =====")
@@ -248,6 +236,7 @@ def main():
         return 0
 
     try:
+        cleanup_staging()
         write_status("audio", "running", started_at=datetime.now().astimezone().isoformat())
         check_deps()
         git_pull()

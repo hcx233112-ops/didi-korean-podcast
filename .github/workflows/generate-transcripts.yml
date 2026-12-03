@@ -18,6 +18,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -31,6 +33,7 @@ jobs:
         run: python3 -u scripts/generate-transcripts-ci.py
 
       - name: Complete translations
+        if: always()
         run: python3 -u scripts/retranslate.py
 
       - name: Commit new transcripts
@@ -44,6 +47,12 @@ jobs:
           else
             COUNT=$(git diff --staged --name-only | wc -l)
             git commit -m "chore: add ${COUNT} transcript files"
-            git pull --rebase origin main
-            git push
+            for attempt in 1 2 3 4; do
+              if git pull --rebase origin main && git push; then
+                exit 0
+              fi
+              git rebase --abort 2>/dev/null || true
+              sleep $((attempt * 5))
+            done
+            exit 1
           fi

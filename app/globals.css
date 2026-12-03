@@ -55,6 +55,7 @@ input[type=range].seek {
   height: 28px;
   margin: 0;
   cursor: pointer;
+  touch-action: none;
 }
 input[type=range].seek::-webkit-slider-runnable-track { height: 28px; background: transparent; }
 input[type=range].seek::-webkit-slider-thumb {

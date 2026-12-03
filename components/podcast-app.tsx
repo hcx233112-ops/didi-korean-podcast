@@ -89,11 +89,13 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
   const progressSaver = useRef(createProgressSaver(saveProgress)).current
   const seekingRef = useRef(false)
   const resumeAtRef = useRef(0)
+  const rateRef = useRef(1)
   const currentIdRef = useRef<string | null>(null)
   const stopAfterCurrentRef = useRef(false)
   const videosRef = useRef(videos)
   const playRef = useRef<(v: Video, automatic?: boolean) => void>(() => {})
   const lastPosRef = useRef<number | null>(null)
+  const lastPosWallRef = useRef<number | null>(null)
   const pendingListenRef = useRef(0)
   const warmedRef = useRef<string | null>(null)
   const lastFractionRef = useRef(-1)
@@ -146,7 +148,11 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
     try {
       setShowTranslation(localStorage.getItem('podcast-translation') === '1')
       const speed = Number(localStorage.getItem('podcast-speed') || '1')
-      if (SPEEDS.includes(speed)) setRate(speed)
+      if (SPEEDS.includes(speed)) {
+        setRate(speed)
+        rateRef.current = speed
+        if (audioRef.current) { audioRef.current.defaultPlaybackRate = speed; audioRef.current.playbackRate = speed }
+      }
       const loaded: Record<string, string> = {}
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i)
@@ -175,6 +181,8 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
   }, [])
 
   const persistCurrent = useCallback((force = false) => {
+    // Wait until a pending resume seek has landed before saving, or 0:00 would overwrite the bookmark.
+    if (resumeAtRef.current > 0) return
     if (currentIdRef.current && audioRef.current) progressSaver(audioRef.current, currentIdRef.current, force)
   }, [progressSaver])
 
@@ -215,16 +223,46 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
     return null
   }
 
+  /** Tracks real listening time across both foreground ticks and background timeupdate events. */
+  function recordListening(a: HTMLAudioElement) {
+    if (seekingRef.current) return
+    const cur = a.currentTime || 0, paused = a.paused, now = Date.now()
+    if (!paused && lastPosRef.current !== null && lastPosWallRef.current !== null) {
+      const delta = cur - lastPosRef.current
+      const wallSec = (now - lastPosWallRef.current) / 1000
+      const speed = a.playbackRate || 1
+      const maxExpected = Math.max(4, wallSec * 1.5 + 1) * speed
+      if (delta > 0 && delta <= maxExpected) pendingListenRef.current += delta / speed
+      if (pendingListenRef.current >= 15) flushListening()
+    }
+    if (paused) { lastPosRef.current = null; lastPosWallRef.current = null }
+    else { lastPosRef.current = cur; lastPosWallRef.current = now }
+  }
+
+  function applyResume(a: HTMLAudioElement) {
+    a.defaultPlaybackRate = rateRef.current
+    a.playbackRate = rateRef.current
+    const at = resumeAtRef.current
+    if (at <= 0 || !Number.isFinite(a.duration) || a.duration <= 0) return
+    if (!resumeExactRef.current && at >= a.duration - 2) {
+      resumeAtRef.current = 0
+      resumeExactRef.current = false
+      return
+    }
+    const target = Math.min(at, a.duration)
+    a.currentTime = target
+    // Only clear once the seek actually took effect; iOS Safari may ignore it until canplay.
+    if (Math.abs((a.currentTime || 0) - target) < 2) {
+      resumeAtRef.current = 0
+      resumeExactRef.current = false
+    }
+  }
+
   function tick() {
     const a = audioRef.current
     if (!a || seekingRef.current) return
     const cur = a.currentTime || 0, dur = a.duration || 0, paused = a.paused
-    if (!paused && lastPosRef.current !== null) {
-      const delta = cur - lastPosRef.current
-      if (delta > 0 && delta < 4 * a.playbackRate) pendingListenRef.current += delta / a.playbackRate
-      if (pendingListenRef.current >= 15) flushListening()
-    }
-    lastPosRef.current = paused ? null : cur
+    recordListening(a)
     const id = currentIdRef.current
     if (!paused && dur > 0) {
       // Celebrate only a crossing heard in playback, not a seek or a resume past the line.
@@ -344,17 +382,20 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
     a.addEventListener('play', () => { if (!a.paused) setPlaying(true) })
     a.addEventListener('pause', () => {
       if (!a.paused) return
-      setPlaying(false); lastPosRef.current = null; persistCurrent(true); flushListening()
+      recordListening(a)
+      setPlaying(false); lastPosRef.current = null; lastPosWallRef.current = null; persistCurrent(true); flushListening()
       if (drillPauseRef.current) drillPauseRef.current = false
       else void syncNow(true)
     })
-    a.addEventListener('timeupdate', () => { persistCurrent(); checkTimer(); checkDrill() })
-    a.addEventListener('seeked', () => { lastPosRef.current = null; persistCurrent(true); onDrillSeeked() })
+    a.addEventListener('timeupdate', () => { recordListening(a); persistCurrent(); checkTimer(); checkDrill() })
+    a.addEventListener('seeked', () => { lastPosRef.current = null; lastPosWallRef.current = null; persistCurrent(true); onDrillSeeked() })
     a.addEventListener('error', () => {
       if (!a.error || a.error.code === 1 || (a.currentSrc && a.currentSrc !== a.src)) return
       setPlaying(false); setPlaybackError('音频暂时无法播放，请检查网络后重试')
     })
     a.addEventListener('ended', () => {
+      recordListening(a)
+      flushListening()
       if (loopAtEnd()) return
       if (currentIdRef.current && a.duration > 0) saveProgress(currentIdRef.current, a.duration, a.duration)
       checkTimer()
@@ -364,13 +405,8 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
       if (next) playRef.current(next, true)
       else setPlaying(false)
     })
-    a.addEventListener('loadedmetadata', () => {
-      const at = resumeAtRef.current
-      // A remembered position at the very end restarts the episode; an asked-for start is kept as is.
-      if (at > 0 && a.duration && (resumeExactRef.current || at < a.duration - 2)) a.currentTime = at
-      resumeAtRef.current = 0
-      resumeExactRef.current = false
-    })
+    a.addEventListener('loadedmetadata', () => applyResume(a))
+    a.addEventListener('canplay', () => applyResume(a))
     audioRef.current = a
     return a
   }
@@ -399,6 +435,7 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
     a.pause()
     currentIdRef.current = video.id
     lastPosRef.current = null
+    lastPosWallRef.current = null
     lastFractionRef.current = -1
     drillIdxRef.current = -1
     oneShotRef.current = null
@@ -409,8 +446,9 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
     setPlaybackError(null)
     setCurrent(video)
     setElapsed(resumeAtRef.current); setDuration(saved?.dur ?? video.duration ?? 0)
+    a.defaultPlaybackRate = rateRef.current
     a.src = audioUrl(video.id)
-    a.playbackRate = rate
+    a.playbackRate = rateRef.current
     requestPlayback(automatic)
     setupMediaSession(video)
     fetch(`/data/transcripts/${encodeURIComponent(video.id)}.json`).catch(() => {})
@@ -459,6 +497,8 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
   }
 
   function setDrillMode(mode: DrillMode) {
+    oneShotRef.current = null
+    setPlayingPhrase(null)
     const resumed = mode === 'off' ? cancelWait() : consumeWait()
     drillRef.current = mode
     if (!resumed || mode === 'off') drillIdxRef.current = -1
@@ -518,8 +558,12 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
 
   function cycleRate() {
     const next = SPEEDS[(SPEEDS.indexOf(rate) + 1) % SPEEDS.length]
+    rateRef.current = next
     setRate(next)
-    if (audioRef.current) audioRef.current.playbackRate = next
+    if (audioRef.current) {
+      audioRef.current.defaultPlaybackRate = next
+      audioRef.current.playbackRate = next
+    }
   }
 
   // A pending close must never take down a layer that was reopened before it finished.
@@ -574,8 +618,9 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
 
   function toggleSegmentSaved(seg: TranscriptSegment) {
     if (!current || !seg.ko.trim()) return
-    const key = phraseKey(current.id, seg.start), wasSaved = savedKeys.has(key)
-    if (!sync.setPhrase(key, { ...phraseRecord(seg), value: !wasSaved })) { showToast('句子本已满，先移除一些句子吧'); return }
+    const record = phraseRecord(seg)
+    const key = phraseKey(current.id, record.start), wasSaved = savedKeys.has(key)
+    if (!sync.setPhrase(key, { ...record, value: !wasSaved })) { showToast('句子本已满，先移除一些句子吧'); return }
     showToast(wasSaved ? '已从句子本移除' : '已收藏到句子本')
   }
 
@@ -613,6 +658,8 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
     closeSheet()
     const a = audioRef.current
     if (!a) return
+    oneShotRef.current = null
+    setPlayingPhrase(null)
     if (drill === 'loop' && segments[currentSegIdx] === seg) { setDrillMode('off'); showToast('已关闭单句循环'); return }
     cancelWait()
     drillRef.current = 'loop'
@@ -644,7 +691,8 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
   useEffect(() => {
     if (!hydrated) return
     const recent = Object.entries(videoDetails).filter(([, d]) => d.pos / d.dur < DONE_THRESHOLD).sort((a, b) => b[1].updatedAt - a[1].updatedAt)[0]
-    warmEpisode(recent?.[0] ?? videos[0]?.id)
+    const target = recent?.[0] ?? videos[0]?.id
+    if (target) warmEpisode(target)
   }, [hydrated]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Drilling needs the sentences even while the full player is closed.

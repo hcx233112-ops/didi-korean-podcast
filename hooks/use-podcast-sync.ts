@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { phraseList } from '@/lib/phrases'
-import { MAX_RECORDS, type PhraseRecord, type SyncData, emptySyncData, mergeSyncData, validateSyncData } from '@/lib/sync-data'
+import { MAX_DURATION, MAX_RECORDS, PHRASE_ID, VIDEO_ID, type PhraseRecord, type SyncData, emptySyncData, mergeSyncData, validateSyncData } from '@/lib/sync-data'
 
 const DATA_KEY = 'podcast-sync-v2'
 const SECRET_KEY = 'podcast-sync-secret'
@@ -33,7 +33,7 @@ export function readLocalSync(storage: Pick<Storage, 'getItem' | 'key' | 'length
     }
     try {
       const stored = JSON.parse(storage.getItem(DATA_KEY) || 'null')
-      return stored?.version === 2 ? mergeSyncData(data, validateSyncData(stored, Date.now(), { limits: false })) : data
+      return stored?.version === 2 ? mergeSyncData(data, validateSyncData(stored, Date.now(), { limits: false, maxTime: Infinity, lenient: true })) : data
     } catch { return data }
   } catch { return data }
 }
@@ -70,7 +70,14 @@ export function usePodcastSync() {
 
   const synchronize = useCallback(async (keepalive = false, force = false) => {
     const credential = secretRef.current
-    if (!readyRef.current || !credential || busyRef.current || (!dirtyRef.current && !force)) return
+    if (!readyRef.current || !credential || (!dirtyRef.current && !force)) return
+    if (busyRef.current) {
+      // A background/pause keepalive must supersede an in-flight non-keepalive request so the latest progress is sent.
+      if (!keepalive || keepaliveRef.current) return
+      generationRef.current++
+      requestRef.current?.abort()
+      busyRef.current = false
+    }
     const generation = generationRef.current
     const controller = new AbortController()
     requestRef.current = controller
@@ -85,7 +92,7 @@ export function usePodcastSync() {
         const remoteResponse = await fetch('/api/sync', { headers, cache: 'no-store', signal: controller.signal })
         if (!remoteResponse.ok) throw new Error(remoteResponse.status === 401 ? '同步口令不正确，请重新输入' : remoteResponse.status === 429 ? '尝试次数过多，请 10 分钟后再试' : remoteResponse.status === 503 ? '云同步服务尚未配置，数据仍保存在本地' : `读取失败（${remoteResponse.status}），请重试`)
         const remoteValue = await remoteResponse.json()
-        const remote = remoteValue ? validateSyncData(remoteValue) : null
+        const remote = remoteValue ? validateSyncData(remoteValue, Date.now(), { maxTime: Infinity }) : null
         if (generation !== generationRef.current) return
         if (remote) apply(mergeSyncData(dataRef.current, remote), false)
         if (!dirtyRef.current && remote) { setStatus('已同步'); return }
@@ -105,7 +112,7 @@ export function usePodcastSync() {
       if (!result.ok || !result.data) throw new Error('同步响应无效，请重试')
       if (generation !== generationRef.current) return
       dirtyRef.current = serialize(dataRef.current) !== serialize(sent)
-      apply(mergeSyncData(dataRef.current, validateSyncData(result.data)), false)
+      apply(mergeSyncData(dataRef.current, validateSyncData(result.data, Date.now(), { maxTime: Infinity })), false)
       setStatus(dirtyRef.current ? '本地有新变化，等待同步' : '已同步')
     } catch (error) {
       if (generation === generationRef.current && (timedOut || !(error instanceof Error && error.name === 'AbortError'))) {
@@ -132,7 +139,7 @@ export function usePodcastSync() {
     const onStorage = (event: StorageEvent) => {
       if (event.key === DATA_KEY && event.newValue) {
         try {
-          const next = mergeSyncData(dataRef.current, validateSyncData(JSON.parse(event.newValue), Date.now(), { limits: false }))
+          const next = mergeSyncData(dataRef.current, validateSyncData(JSON.parse(event.newValue), Date.now(), { limits: false, maxTime: Infinity, lenient: true }))
           if (serialize(next) !== serialize(dataRef.current)) apply(next, true)
         } catch {}
       }
@@ -173,13 +180,15 @@ export function usePodcastSync() {
   }
 
   const toggleFavorite = useCallback((id: string) => {
+    if (!VIDEO_ID.test(id)) return
     const next = dataRef.current
     apply({ ...next, favorites: { ...next.favorites, [id]: { value: !next.favorites[id]?.value, updatedAt: timestamp() } } }, true)
   }, [apply])
 
   const saveProgress = useCallback((id: string, position: number, duration: number) => {
-    if (!Number.isFinite(position) || !Number.isFinite(duration) || duration <= 0) return
-    const pos = Math.floor(Math.max(0, Math.min(position, duration))), dur = Math.floor(duration)
+    if (!VIDEO_ID.test(id) || !Number.isFinite(position) || !Number.isFinite(duration) || duration <= 0) return
+    const dur = Math.min(MAX_DURATION, Math.floor(duration))
+    const pos = Math.floor(Math.max(0, Math.min(position, dur)))
     const existing = dataRef.current.progress[id]
     if (existing && !existing.deleted && existing.pos === pos && existing.dur === dur) return
     const next = dataRef.current
@@ -187,13 +196,15 @@ export function usePodcastSync() {
   }, [apply])
 
   const resetProgress = useCallback((id: string) => {
+    if (!VIDEO_ID.test(id)) return
     const next = dataRef.current
-    apply({ ...next, progress: { ...next.progress, [id]: { pos: 0, dur: next.progress[id]?.dur || 0, deleted: true, updatedAt: timestamp() } } }, true)
+    apply({ ...next, progress: { ...next.progress, [id]: { pos: 0, dur: Math.min(MAX_DURATION, next.progress[id]?.dur || 0), deleted: true, updatedAt: timestamp() } } }, true)
   }, [apply])
 
   /** Saves (value) or removes a sentence; a removal keeps only a tombstone so older devices cannot revive it. */
   /** False when the book is full: the cloud keeps at most MAX_RECORDS sentences, removed ones included. */
   const setPhrase = useCallback((key: string, record: Omit<PhraseRecord, 'updatedAt'>) => {
+    if (!PHRASE_ID.test(key)) return false
     const next = dataRef.current
     const phrases = { ...next.phrases }
     if (!(key in phrases) && Object.keys(phrases).length >= MAX_RECORDS) {

@@ -21,6 +21,15 @@ def already_running(name, exclude=None):
     return int(result.stdout.strip() or "0") > 0
 
 
+def trim_log(path, max_bytes=512 * 1024):
+    try:
+        if path.exists() and path.stat().st_size > max_bytes:
+            data = path.read_bytes()[-max_bytes // 2:]
+            path.write_bytes(data)
+    except OSError:
+        pass
+
+
 def main():
     lock = ProcessLock(ROOT / "logs" / "audio-server-lock.log")
     if not lock.acquire():
@@ -33,6 +42,7 @@ def main():
             # Persistent logs capture early startup failures even under pythonw.
             log_path = ROOT / "logs" / (name + ".log")
             log_path.parent.mkdir(parents=True, exist_ok=True)
+            trim_log(log_path)
             with log_path.open("ab") as log:
                 child = subprocess.Popen([str(ROOT / name), *arguments], cwd=ROOT, stdout=log, stderr=log, creationflags=NO_WINDOW)
             children.append(child)
@@ -40,11 +50,13 @@ def main():
         if any(child.poll() is not None for child in children):
             return 1
         from watchdog import probe_audio
-        sample = next((ROOT / "audio").glob("*.m4a"), None)
+        sample = next((p for p in (ROOT / "audio").glob("*.m4a") if p.stat().st_size >= 50 * 1024), None)
         if sample:
             for _ in range(3):
+                if any(child.poll() is not None for child in children):
+                    return 1
                 if probe_audio("http://localhost:8080", sample.stem):
-                    return 0
+                    return 0 if not any(child.poll() is not None for child in children) else 1
                 time.sleep(1)
             return 1
         return 1  # A process existing is not evidence of playable audio.

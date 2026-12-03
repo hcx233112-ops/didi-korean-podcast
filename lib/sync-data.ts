@@ -13,33 +13,47 @@ export function emptySyncData(): SyncData {
   return { version: 2, favorites: {}, progress: {}, phrases: {} }
 }
 
-const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/
+export const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/
 export const PHRASE_ID = /^[A-Za-z0-9_-]{11}@\d{1,9}$/
+export const MAX_DURATION = 604_800
 export const MAX_PHRASE_TEXT = 600
 export const MAX_RECORDS = 2000
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-/** `limits: false` for data already on this device: the record caps protect the server, and refusing local data would lose it. */
-export function validateSyncData(value: unknown, now = Date.now(), { limits = true } = {}): SyncData {
+/** `limits: false` for data already on this device; `lenient: true` drops only corrupt records instead of wiping the rest. */
+export function validateSyncData(
+  value: unknown,
+  now = Date.now(),
+  { limits = true, maxTime = now + 300_000, lenient = false } = {},
+): SyncData {
   // Phrases arrived later, so data from older clients and stored states may lack them.
   if (!record(value) || value.version !== 2 || !record(value.favorites) || !record(value.progress)
     || (value.phrases !== undefined && !record(value.phrases))) throw new Error('Invalid sync data')
   const output = emptySyncData()
-  const timestamp = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= now + 300_000
+  const timestamp = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= maxTime
   for (const kind of ['favorites', 'progress'] as const) {
     const entries = Object.entries(value[kind] as Record<string, unknown>)
     if (limits && entries.length > MAX_RECORDS) throw new RangeError('Too many sync records')
     for (const [id, item] of entries) {
-      if (!VIDEO_ID.test(id) || !record(item) || !timestamp(item.updatedAt)) throw new Error('Invalid sync record')
+      if (!VIDEO_ID.test(id) || !record(item) || !timestamp(item.updatedAt)) {
+        if (lenient) continue
+        throw new Error('Invalid sync record')
+      }
       if (kind === 'favorites') {
-        if (typeof item.value !== 'boolean') throw new Error('Invalid favorite')
+        if (typeof item.value !== 'boolean') {
+          if (lenient) continue
+          throw new Error('Invalid favorite')
+        }
         output.favorites[id] = { value: item.value, updatedAt: item.updatedAt }
       } else {
         if (typeof item.pos !== 'number' || typeof item.dur !== 'number' || !Number.isFinite(item.pos) || !Number.isFinite(item.dur)
-          || item.pos < 0 || item.dur < 0 || item.dur > 604_800 || item.pos > item.dur
-          || (item.deleted !== undefined && typeof item.deleted !== 'boolean') || (item.deleted && item.pos !== 0)) throw new Error('Invalid progress')
+          || item.pos < 0 || item.dur < 0 || item.dur > MAX_DURATION || item.pos > item.dur
+          || (item.deleted !== undefined && typeof item.deleted !== 'boolean') || (item.deleted && item.pos !== 0)) {
+          if (lenient) continue
+          throw new Error('Invalid progress')
+        }
         output.progress[id] = { pos: item.pos, dur: item.dur, updatedAt: item.updatedAt, ...(item.deleted ? { deleted: true } : {}) }
       }
     }
@@ -49,9 +63,12 @@ export function validateSyncData(value: unknown, now = Date.now(), { limits = tr
   for (const [id, item] of phrases) {
     if (!PHRASE_ID.test(id) || !record(item) || !timestamp(item.updatedAt) || typeof item.value !== 'boolean'
       || typeof item.start !== 'number' || typeof item.end !== 'number' || !Number.isFinite(item.start) || !Number.isFinite(item.end)
-      || item.start < 0 || item.end < item.start || item.end > 604_800
+      || item.start < 0 || item.end < item.start || item.end > MAX_DURATION
       || typeof item.text !== 'string' || typeof item.zh !== 'string' || item.text.length > MAX_PHRASE_TEXT || item.zh.length > MAX_PHRASE_TEXT
-      || (item.value && !item.text)) throw new Error('Invalid phrase')
+      || (item.value && !item.text)) {
+      if (lenient) continue
+      throw new Error('Invalid phrase')
+    }
     output.phrases[id] = { value: item.value, updatedAt: item.updatedAt, start: item.start, end: item.end, text: item.text, zh: item.zh }
   }
   return output

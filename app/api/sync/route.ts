@@ -12,8 +12,17 @@ const FAILURE_WINDOW_SECONDS = 600
 const JSON_HEADERS = { 'Cache-Control': 'private, no-store' }
 class SyncCapacityError extends Error {}
 
+const RATE_LIMIT_SCRIPT = `
+local count = redis.call('INCR', KEYS[1])
+if count == 1 or redis.call('TTL', KEYS[1]) < 0 then
+  redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
+end
+return count
+`
+
 // The read/merge/write runs atomically in Redis, across concurrent devices.
 const MERGE_SCRIPT = `
+if cjson.encode_empty_table_as_object then cjson.encode_empty_table_as_object(true) end
 local old = redis.call('GET', KEYS[1])
 local state = old and cjson.decode(old) or {version=2, favorites={}, progress={}, phrases={}}
 state.phrases = state.phrases or {}
@@ -31,9 +40,11 @@ for id, item in pairs(incoming.phrases or {}) do
   if not prev or item.updatedAt > prev.updatedAt or (item.updatedAt == prev.updatedAt and not item.value) then state.phrases[id] = item end
 end
 local encoded = cjson.encode(state)
-encoded = string.gsub(encoded, '"favorites":%[%]', '"favorites":{}')
-encoded = string.gsub(encoded, '"progress":%[%]', '"progress":{}')
-encoded = string.gsub(encoded, '"phrases":%[%]', '"phrases":{}')
+if not cjson.encode_empty_table_as_object then
+  encoded = string.gsub(encoded, '"favorites":%[%]', '"favorites":{}')
+  encoded = string.gsub(encoded, '"progress":%[%]', '"progress":{}')
+  encoded = string.gsub(encoded, '"phrases":%[%]', '"phrases":{}')
+end
 for _, kind in ipairs({'favorites', 'progress', 'phrases'}) do
   local count = 0
   for _ in pairs(state[kind]) do count = count + 1 end
@@ -59,8 +70,7 @@ async function config(req: Request) {
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
     let failures: unknown = 0
     try {
-      failures = await redis(base, token, ['INCR', FAILURE_KEY])
-      if (Number(failures) === 1) await redis(base, token, ['EXPIRE', FAILURE_KEY, FAILURE_WINDOW_SECONDS])
+      failures = await redis(base, token, ['EVAL', RATE_LIMIT_SCRIPT, 1, FAILURE_KEY, FAILURE_WINDOW_SECONDS])
     } catch {}
     return { error: locked(failures) ? response({ error: '尝试次数过多，请 10 分钟后再试' }, 429) : response({ error: '同步口令不正确' }, 401) }
   }

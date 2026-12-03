@@ -53,7 +53,9 @@ class AutomationRegressionTests(unittest.TestCase):
         self.addCleanup(self.probe_validity.stop)
 
     def test_wrapper_propagates_child_exit_code(self):
-        with patch("subprocess.run", return_value=SimpleNamespace(returncode=17)):
+        proc = unittest.mock.MagicMock()
+        proc.wait.return_value = 17
+        with patch("subprocess.Popen", return_value=proc):
             module = load("run-transcripts")
             self.assertTrue(hasattr(module, "main"), "wrapper needs a testable main returning child status")
             with patch.object(module, "write_status"):
@@ -226,6 +228,25 @@ class AutomationRegressionTests(unittest.TestCase):
         with patch("urllib.request.urlopen", return_value=response) as request:
             self.assertTrue(module.probe_audio("https://example.test", "abcdefghijk"))
             self.assertEqual(request.call_args.args[0].get_header("User-agent"), "DidiPodcast-Healthcheck/1.0")
+            self.assertTrue(request.call_args.args[0].full_url.endswith("/abcdefghijk.mp4"))
+
+    def test_transient_ffprobe_failure_is_not_cached(self):
+        self.probe_validity.stop()
+        from audio_validation import AudioValidator
+        import subprocess as sp
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "video.m4a"
+            path.write_bytes(b"x" * 60000)
+            validator = AudioValidator(Path(tmp) / "cache.json")
+            with patch("subprocess.run", side_effect=sp.TimeoutExpired("ffprobe", 30)):
+                self.assertFalse(validator.valid(path, 100))
+            self.assertEqual(validator.cache, {})
+            self.assertFalse(validator.dirty)
+
+    def test_update_videos_handles_missing_duration_key(self):
+        module = load("update-videos")
+        with patch.object(module, "api", return_value={"items": [{"id": "live1234567", "contentDetails": {}}]}):
+            self.assertEqual(module.fetch_durations(["live1234567"]), {"live1234567": 0})
 
     def test_unrecovered_audio_service_triggers_notification(self):
         module = load("watchdog")
