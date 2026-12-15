@@ -3,6 +3,13 @@
   "channelName": "Luke's English Podcast",
   "videos": [
     {
+      "id": "rvD8fPlZVxU",
+      "title": "My Dad Wrote a New Book about English History",
+      "published": "2026-12-14",
+      "thumbnail": "https://i.ytimg.com/vi/rvD8fPlZVxU/mqdefault.jpg",
+      "duration": 4848
+    },
+    {
       "id": "XjMv0eLQ3JI",
       "title": "Phrased & Confused: Great Quotations and What They Really Mean",
       "published": "2026-12-07",
@@ -1044,13 +1051,6 @@
       "published": "2024-01-29",
       "thumbnail": "https://i.ytimg.com/vi/2PVztZA_T-0/mqdefault.jpg",
       "duration": 6940
-    },
-    {
-      "id": "9NVNixEIVO4",
-      "title": "Catching Up with Amber & Paul #13",
-      "published": "2024-01-22",
-      "thumbnail": "https://i.ytimg.com/vi/9NVNixEIVO4/mqdefault.jpg",
-      "duration": 4279
     }
   ]
 }
