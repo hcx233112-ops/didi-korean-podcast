@@ -93,8 +93,8 @@ test('a short passcode is protected by a global lockout on repeated wrong guesse
   let failures = 0
   global.fetch = async (_url, options) => {
     const [command, keyOrScript, , evalKey] = JSON.parse(options.body)
-    if (command === 'EVAL' && evalKey === 'podcast-sync:failures') return Response.json({ result: ++failures })
-    if (command === 'GET' && keyOrScript === 'podcast-sync:failures') return Response.json({ result: failures ? String(failures) : null })
+    if (command === 'EVAL' && evalKey === 'podcast-sync:failures:2') return Response.json({ result: ++failures })
+    if (command === 'GET' && keyOrScript === 'podcast-sync:failures:2') return Response.json({ result: failures ? String(failures) : null })
     return Response.json({ result: null })
   }
   const get = code => GET(new Request('http://localhost/api/sync', { headers: { authorization: `Bearer ${code}` } }))

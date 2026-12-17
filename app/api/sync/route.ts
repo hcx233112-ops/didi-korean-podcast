@@ -6,7 +6,7 @@ export const runtime = 'nodejs'
 const MAX_BYTES = 512 * 1024
 const MIN_SECRET = 4
 // A short passcode is safe only because wrong guesses are throttled globally (single-user site).
-const FAILURE_KEY = 'podcast-sync:failures'
+const FAILURE_KEY = 'podcast-sync:failures:2'
 const MAX_FAILURES = 10
 const FAILURE_WINDOW_SECONDS = 600
 const JSON_HEADERS = { 'Cache-Control': 'private, no-store' }
