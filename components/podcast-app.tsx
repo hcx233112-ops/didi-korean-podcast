@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import channelsData from '@/data/channels.json'
 import { usePodcastSync } from '@/hooks/use-podcast-sync'
 import { coverColor } from '@/lib/cover-color'
+import { proxyImage, proxyVideos } from '@/lib/image-proxy'
 import { DRILL_LABEL, type DrillMode, drillAnchor, drillStep, replayTarget, segmentAt } from '@/lib/drill'
 import { DONE_THRESHOLD, type Video, dayKey, formatTime, mergeChannels, pickOfDay, resumePosition } from '@/lib/library'
 import { STATS_KEY, WEEK_GOAL_DAYS, type ListeningStats, addListening, readStats, streak, weekDays, weekSeconds } from '@/lib/listening-stats'
@@ -15,7 +16,7 @@ import { FullPlayer, MiniPlayer, Sheet, TimerOptions, type TranscriptSegment } f
 import { PerfProbe } from './perf-probe'
 import { DrillOptions, GAP_SCALES, PhraseBook, SegmentMenu } from './practice-view'
 
-const channels: Channel[] = channelsData
+const channels: Channel[] = channelsData.map(c => ({ ...c, avatar: proxyImage(c.avatar) }))
 const channelOf = (video: Video) => channels.find(c => c.id === video.channel) ?? channels[0]
 const SPEEDS = [0.8, 1, 1.2, 1.5, 2]
 const RAW_AUDIO_BASE = process.env.NEXT_PUBLIC_AUDIO_BASE || '/audio/'
@@ -138,7 +139,7 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
         .then(r => { if (!r.ok) throw new Error(); return r.json() })
         .then((data: { videos?: Video[] }) => {
           if (!Array.isArray(data.videos)) throw new Error()
-          setByChannel(prev => ({ ...prev, [id]: data.videos! })); setListError(null)
+          setByChannel(prev => ({ ...prev, [id]: proxyVideos(data.videos!) })); setListError(null)
         })
         .catch(error => { if (error?.name !== 'AbortError') setListError('节目列表加载失败，请检查网络后重试') })
     }
