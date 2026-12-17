@@ -2,10 +2,10 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Didi Korean Podcast",
+  title: "hp",
   description: "韩语播客，锁屏不断播",
   manifest: '/manifest.json',
-  appleWebApp: { capable: true, title: 'Didi播客', statusBarStyle: 'black-translucent' },
+  appleWebApp: { capable: true, title: 'hp', statusBarStyle: 'black-translucent' },
 };
 
 export const viewport: Viewport = {

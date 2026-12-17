@@ -1,15 +1,41 @@
 import { ImageResponse } from 'next/og'
 
-// Sound waves on the channel's purple, readable at home-screen size.
+// Pixel "hp" matching hi / he home-screen icon style (clay on warm cream).
+const GLYPH = [
+  '#      ',
+  '#      ',
+  '### ###',
+  '# # # #',
+  '# # ###',
+  '# # #  ',
+  '    #  ',
+]
+
 export function renderAppIcon(px: number) {
-  const bars = [0.34, 0.62, 0.9, 0.56, 0.78, 0.42]
+  const cols = GLYPH[0].length
+  const rows = GLYPH.length
+  const cell = px * 0.072
+  const w = cols * cell
+  const h = rows * cell
   return new ImageResponse(
     (
-      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: px * 0.045,
-        background: 'linear-gradient(145deg, #c58cff 0%, #7b4dff 55%, #3a1f8f 100%)' }}>
-        {bars.map((h, i) => (
-          <div key={i} style={{ width: px * 0.07, height: px * 0.5 * h, borderRadius: px, background: 'white', opacity: i % 2 ? 0.92 : 1 }} />
-        ))}
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: '#f9f9f7',
+        }}
+      >
+        <svg width={w} height={h} viewBox={`0 0 ${cols} ${rows}`} xmlns="http://www.w3.org/2000/svg">
+          {GLYPH.flatMap((line, r) =>
+            [...line].map((ch, c) =>
+              ch === '#' ? <rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="#cb7c5e" /> : null
+            )
+          )}
+        </svg>
       </div>
     ),
     { width: px, height: px },
