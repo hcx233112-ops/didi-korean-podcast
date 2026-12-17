@@ -8,6 +8,7 @@ import { DRILL_LABEL, type DrillMode, drillAnchor, drillStep, replayTarget, segm
 import { DONE_THRESHOLD, type Video, dayKey, formatTime, mergeChannels, pickOfDay, resumePosition } from '@/lib/library'
 import { STATS_KEY, WEEK_GOAL_DAYS, type ListeningStats, addListening, readStats, streak, weekDays, weekSeconds } from '@/lib/listening-stats'
 import { type Phrase, phraseKey, phraseRecord } from '@/lib/phrases'
+import { reportListening } from '@/lib/study-hub-ping'
 import { createPlaybackRequester, createProgressSaver, createTranscriptLoader, remainingTimerSeconds } from '@/lib/player-runtime'
 import { type Channel, HomeView } from './home-view'
 import { FullPlayer, MiniPlayer, Sheet, TimerOptions, type TranscriptSegment } from './player-view'
@@ -173,6 +174,8 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
     const seconds = Math.round(pendingListenRef.current)
     if (seconds < 1) return
     pendingListenRef.current -= seconds
+    const id = currentIdRef.current
+    if (id) reportListening(id, videosRef.current.find(v => v.id === id)?.title ?? '', seconds)
     setStats(prev => {
       const next = addListening(prev, new Date(), seconds)
       try { localStorage.setItem(STATS_KEY, JSON.stringify(next)) } catch {}
