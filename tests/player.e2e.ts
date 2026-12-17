@@ -128,7 +128,7 @@ test('sentence loop rests briefly at the end of the sentence, then replays it', 
   await setTime(page, 7)
   await setTime(page, 8.96)
   await expect.poll(() => audioLog(page)).toEqual(['seeked@7', 'seeked@8.96', 'pause@8.96', 'seeked@5', 'play@5'])
-  await expect(page.locator('#seg-1')).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.07)')
+  await expect(page.locator('#seg-1')).toHaveCSS('background-color', /rgba\((201, 100, 66, 0\.11|203, 124, 94, 0\.14)\)/)
 })
 
 test('shadowing pauses after each sentence for the listener, then carries on without rewinding', async ({ page }) => {

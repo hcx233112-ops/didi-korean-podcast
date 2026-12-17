@@ -78,20 +78,18 @@ function ContinueCard({ video, detail, resume, isCurrent, playing, currentYear, 
   return (
     <div className="px-5 rise">
       <button aria-label={label} onClick={() => onPlay(video)}
-        className="tap relative w-full overflow-hidden rounded-[26px] text-left p-4 flex gap-4 items-center"
+        className="tap relative w-full overflow-hidden rounded-[24px] text-left p-4 flex gap-4 items-center"
         style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}>
-        <img src={video.thumbnail} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover scale-125 blur-2xl opacity-35" />
-        <div className="absolute inset-0" style={{ background: 'linear-gradient(120deg, rgba(11,11,16,.35), rgba(11,11,16,.85))' }} />
-        <Cover src={video.thumbnail} size={96} radius={18} className="relative shadow-lg" />
+        <Cover src={video.thumbnail} size={88} radius={16} className="relative" />
         <div className="relative flex-1 min-w-0">
           <p className="text-[12px] font-semibold tracking-wide" style={{ color: 'var(--accent)' }}>{resume ? '继续收听' : '最新一期'}</p>
           <p className="text-[16px] font-semibold leading-snug line-clamp-2 mt-1">{video.title}</p>
-          <div className="mt-3 h-[4px] rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,.14)' }}>
+          <div className="mt-3 h-[3px] rounded-full overflow-hidden" style={{ background: 'var(--line)' }}>
             <div className="h-full rounded-full" style={{ width: `${Math.round(p * 100)}%`, background: 'var(--accent)', transition: 'width .4s' }} />
           </div>
           <p className="text-[12px] mt-1.5 tabular-nums" style={{ color: 'var(--text-2)' }}>{remaining(video, detail) || shortDate(video.published, currentYear)}</p>
         </div>
-        <span className="relative w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 shadow-lg" style={{ background: '#fff', color: '#000' }}>
+        <span className="relative w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: 'var(--text)', color: 'var(--bg)' }}>
           {isCurrent && playing ? <PauseIcon size={20} /> : <PlayIcon size={20} className="ml-0.5" />}
         </span>
       </button>
@@ -107,11 +105,11 @@ function WeekStrip({ days, goal }: { days: Props['stats']['days']; goal: number 
       {days.map(d => (
         <span key={d.key} className="w-[22px] h-[22px] rounded-full flex items-center justify-center text-[10px] font-semibold"
           style={{
-            background: d.listened ? 'var(--accent)' : 'transparent', color: d.listened ? '#000' : 'var(--text-3)',
+            background: d.listened ? 'var(--accent)' : 'transparent', color: d.listened ? '#fff' : 'var(--text-3)',
             border: d.listened ? 'none' : `1px solid ${d.today ? 'var(--accent)' : 'var(--line)'}`, opacity: d.future ? 0.45 : 1,
           }}>{d.label}</span>
       ))}
-      <span className="text-[12px] ml-1.5 font-semibold" style={{ color: met ? 'var(--accent)' : 'var(--text-2)' }}>
+      <span className="text-[12px] ml-1.5 font-semibold" style={{ color: met ? 'var(--ok)' : 'var(--text-2)' }}>
         {met ? '本周目标达成' : `本周 ${count}/${goal} 天`}
       </span>
     </div>
@@ -133,7 +131,7 @@ const VideoRow = memo(function VideoRow({ video, channelLabel, currentYear, isCu
       <div role="button" tabIndex={0} aria-label={`播放 ${video.title}`}
         onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onPlay(video) } }}
         onClick={() => onPlay(video)}
-        className="flex items-center gap-3.5 pl-5 pr-24 py-3 cursor-pointer active:bg-white/5 transition-colors">
+        className="flex items-center gap-3.5 pl-5 pr-24 py-3 cursor-pointer active:opacity-75 transition-opacity">
         <Cover src={video.thumbnail} size={54} radius={12} />
         <div className="flex-1 min-w-0">
           <p className="text-[15px] leading-snug line-clamp-2" style={{ color: isCurrent ? 'var(--accent)' : done ? 'var(--text-2)' : 'var(--text)', fontWeight: isCurrent ? 600 : 500 }}>
@@ -208,22 +206,35 @@ export const HomeView = memo(function HomeView(props: Props) {
 
   return (
     <div className="pb-6">
-      <header className="px-5 flex items-center gap-3" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 18px)' }}>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-[28px] font-bold tracking-tight">{hydrated ? greeting(now.getHours()) : 'Didi 播客'}</h1>
+      <header className="px-5" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 14px)' }}>
+        <div className="flex items-center justify-between mb-3">
+          <div className="inline-flex items-center" aria-label="hp">
+            <svg viewBox="0 0 7 7" width="21" height="21" fill="var(--accent)" aria-hidden="true">
+              <rect x="0" y="0" width="1" height="6" />
+              <rect x="1" y="2" width="1" height="1" />
+              <rect x="2" y="2" width="1" height="4" />
+              <rect x="4" y="2" width="3" height="1" />
+              <rect x="4" y="2" width="1" height="5" />
+              <rect x="6" y="2" width="1" height="3" />
+              <rect x="4" y="4" width="3" height="1" />
+            </svg>
+          </div>
+          <button aria-label="设置与云同步" onClick={props.onOpenSettings} className="tap flex flex-shrink-0 items-center">
+            {channels.map((c, i) => (
+              <span key={c.id} className="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center"
+                style={{ background: c.color, marginLeft: i ? -12 : 0, border: '2px solid var(--bg)', zIndex: channels.length - i }}>
+                {c.avatar ? <img src={c.avatar} alt="" className="w-full h-full object-cover" /> : <span className="font-bold">{c.initial}</span>}
+              </span>
+            ))}
+          </button>
+        </div>
+        <div className="min-w-0">
+          <h1 className="text-[26px] font-bold tracking-tight">{hydrated ? greeting(now.getHours()) : 'hp'}</h1>
           <p className="text-[13px] mt-0.5 tabular-nums" style={{ color: 'var(--text-2)' }}>
-            {stats.streak > 1 && hydrated ? <span aria-hidden>🔥 </span> : null}{subtitle}
+            {subtitle}
           </p>
           {hydrated ? <WeekStrip days={stats.days} goal={stats.goal} /> : <div className="h-[22px] mt-2.5" />}
         </div>
-        <button aria-label="设置与云同步" onClick={props.onOpenSettings} className="tap flex flex-shrink-0 items-center">
-          {channels.map((c, i) => (
-            <span key={c.id} className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center"
-              style={{ background: c.color, marginLeft: i ? -14 : 0, border: '2px solid var(--bg)', zIndex: channels.length - i }}>
-              {c.avatar ? <img src={c.avatar} alt="" className="w-full h-full object-cover" /> : <span className="font-bold">{c.initial}</span>}
-            </span>
-          ))}
-        </button>
       </header>
 
       {props.listError && videos.length === 0 && (
@@ -243,7 +254,8 @@ export const HomeView = memo(function HomeView(props: Props) {
       {sections?.fresh.map((fresh, i) => (
         <div key={fresh.id} className="px-5 mt-3 rise" style={{ animationDelay: `${60 + i * 40}ms` }}>
           <button aria-label={`收听新一期 ${fresh.title}`} onClick={() => onPlay(fresh)}
-            className="tap w-full flex items-center gap-3 p-3 rounded-2xl text-left" style={{ background: 'var(--accent-soft)' }}>
+            className="tap w-full flex items-center gap-3 p-3 rounded-2xl text-left"
+            style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}>
             <Cover src={fresh.thumbnail} size={44} radius={10} />
             <div className="flex-1 min-w-0">
               <p className="text-[11px] font-bold tracking-wider" style={{ color: 'var(--accent)' }}>NEW · {[shortName(fresh.channel), shortDate(fresh.published, currentYear)].filter(Boolean).join(' · ')}</p>
@@ -281,7 +293,7 @@ export const HomeView = memo(function HomeView(props: Props) {
         <section className="mt-8 px-5 rise" style={{ animationDelay: '140ms' }}>
           <button aria-label={`收听推荐 ${sections.pick.title}`} onClick={() => onPlay(sections.pick!)}
             className="tap w-full text-left rounded-[22px] p-4 flex gap-3.5 items-center"
-            style={{ background: 'linear-gradient(135deg, var(--surface-2), var(--surface))', border: '1px solid var(--line)' }}>
+            style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}>
             <Cover src={sections.pick.thumbnail} size={64} radius={14} />
             <div className="flex-1 min-w-0">
               <p className="text-[12px] font-semibold flex items-center gap-1" style={{ color: 'var(--accent)' }}><ShuffleIcon /> 今天听这个</p>

@@ -94,8 +94,8 @@ const TranscriptRow = memo(function TranscriptRow({ index, seg, active, drilling
   showTranslation: boolean; onSeek: (start: number) => void
 }) {
   return (
-    <button id={`seg-${index}`} data-seg={index} onClick={() => onSeek(seg.start)} className="seg-row relative w-full text-left px-6 py-3 rounded-2xl active:bg-white/5"
-      style={{ background: active && drilling ? 'rgba(255,255,255,.07)' : undefined }}>
+    <button id={`seg-${index}`} data-seg={index} onClick={() => onSeek(seg.start)} className="seg-row relative w-full text-left px-6 py-3 rounded-2xl active:opacity-75"
+      style={{ background: active && drilling ? 'var(--accent-soft)' : undefined }}>
       {saved && <span className="absolute left-2 top-[18px]" style={{ color: 'var(--accent)' }}><BookmarkIcon size={11} filled /></span>}
       <p style={{ color: active ? 'var(--text)' : 'var(--text-3)', fontWeight: active ? 650 : 500, fontSize: active ? 20 : 18, lineHeight: 1.5, transition: 'color .2s, font-size .2s' }}>{seg.ko}</p>
       {showTranslation && seg.zh && seg.zh !== seg.ko && (
@@ -123,8 +123,8 @@ function SeekBar({ elapsed, duration, onSeek }: { elapsed: number; duration: num
         <span className="absolute -top-8 px-2 py-1 rounded-lg text-[12px] font-semibold tabular-nums -translate-x-1/2 pointer-events-none"
           style={{ left: `${drag * 100}%`, background: 'var(--text)', color: 'var(--bg)' }}>{formatTime(drag * duration)}</span>
       )}
-      <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-[5px] rounded-full overflow-hidden pointer-events-none" style={{ background: 'rgba(255,255,255,.18)' }}>
-        <div className="h-full" style={{ width: `${value * 100}%`, background: '#fff' }} />
+      <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-[5px] rounded-full overflow-hidden pointer-events-none" style={{ background: 'var(--line)' }}>
+        <div className="h-full" style={{ width: `${value * 100}%`, background: 'var(--text)' }} />
       </div>
       <input type="range" className="seek relative" min="0" max="1" step="0.001" value={value} aria-label="播放进度"
         aria-valuetext={`${formatTime(value * duration)} / ${formatTime(duration)}`}
@@ -262,21 +262,21 @@ export function FullPlayer(p: FullPlayerProps) {
     <div role="dialog" aria-modal="true" aria-label="正在播放" className="absolute inset-0 flex flex-col overflow-hidden"
       style={{
         backgroundColor: 'var(--bg)',
-        backgroundImage: `linear-gradient(180deg, rgb(${p.tint}) 0%, rgb(${p.tint} / .55) 38%, rgb(${p.tint} / 0) 82%)`,
+        backgroundImage: `linear-gradient(180deg, rgb(${p.tint} / var(--tint-top)) 0%, rgb(${p.tint} / var(--tint-mid)) 38%, rgb(${p.tint} / 0) 82%)`,
         transform: drag.offset ? `translateY(${drag.offset}px)` : undefined,
         transition: drag.dragging ? 'background 0.8s ease' : 'background 0.8s ease, transform .3s var(--ease), border-radius .3s var(--ease)',
         borderRadius: drag.offset ? 28 : 0,
       }}>
       <div ref={drag.area} data-drag-handle className="flex-shrink-0 px-4" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 6px)' }}>
-        <div className="w-10 h-[5px] rounded-full mx-auto mb-2" style={{ background: 'rgba(255,255,255,.35)' }} />
+        <div className="w-10 h-[5px] rounded-full mx-auto mb-2" style={{ background: 'var(--line-strong)' }} />
         <div className="flex items-center">
           <button aria-label="收起播放器" onClick={p.onClose} className="tap w-10 h-10 flex items-center justify-center"><ChevronDown /></button>
           <div className="flex-1 flex justify-center">
-            <div className="flex p-1 rounded-full" style={{ background: 'rgba(0,0,0,.25)' }}>
+            <div className="flex p-1 rounded-full" style={{ background: 'var(--surface-2)', border: '1px solid var(--line)' }}>
               {(['播放', '字幕'] as const).map((label, i) => (
                 <button key={label} onClick={() => goPage(i as 0 | 1)} aria-pressed={page === i}
                   className="px-4 py-1 rounded-full text-[13px] font-semibold transition-colors"
-                  style={{ background: page === i ? 'rgba(255,255,255,.9)' : 'transparent', color: page === i ? '#000' : 'var(--text-2)' }}>{label}</button>
+                  style={{ background: page === i ? 'var(--text)' : 'transparent', color: page === i ? 'var(--bg)' : 'var(--text-2)' }}>{label}</button>
               ))}
             </div>
           </div>
@@ -301,7 +301,7 @@ export function FullPlayer(p: FullPlayerProps) {
               <p className="text-[14px] mt-1" style={{ color: 'var(--text-2)' }}>{p.channelName}</p>
             </div>
             <button aria-label={p.isFav ? '取消收藏当前节目' : '收藏当前节目'} aria-pressed={p.isFav} onClick={p.onToggleFav}
-              className="tap w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: 'rgba(255,255,255,.1)', color: p.isFav ? 'var(--accent)' : 'var(--text)' }}>
+              className="tap w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: 'var(--surface-2)', border: '1px solid var(--line)', color: p.isFav ? 'var(--accent)' : 'var(--text)' }}>
               <HeartIcon size={20} filled={p.isFav} />
             </button>
           </div>
@@ -309,20 +309,20 @@ export function FullPlayer(p: FullPlayerProps) {
           <div className="flex items-center justify-between mt-4 px-4">
             <button aria-label="后退 15 秒" onClick={() => p.onSkip(-15)} className="tap w-14 h-14 flex items-center justify-center"><BackIcon size={34} /></button>
             <button aria-label={p.playing ? '暂停播放' : '开始播放'} onClick={p.onToggle}
-              className="tap w-[76px] h-[76px] rounded-full flex items-center justify-center shadow-xl" style={{ background: '#fff', color: '#000' }}>
+              className="tap w-[76px] h-[76px] rounded-full flex items-center justify-center shadow-lg" style={{ background: 'var(--text)', color: 'var(--bg)' }}>
               {p.playing ? <PauseIcon size={32} /> : <PlayIcon size={32} className="ml-1" />}
             </button>
             <button aria-label="前进 30 秒" onClick={() => p.onSkip(30)} className="tap w-14 h-14 flex items-center justify-center"><ForwardIcon size={34} /></button>
           </div>
           <div className="flex items-center justify-between mt-6 mb-2">
-            <button aria-label={`播放速度 ${p.rate} 倍，点击切换`} onClick={p.onCycleRate} className="tap px-3.5 py-2 rounded-full text-[14px] font-bold tabular-nums" style={{ background: 'rgba(255,255,255,.1)' }}>
+            <button aria-label={`播放速度 ${p.rate} 倍，点击切换`} onClick={p.onCycleRate} className="tap px-3.5 py-2 rounded-full text-[14px] font-bold tabular-nums" style={{ background: 'var(--surface-2)', border: '1px solid var(--line)' }}>
               {p.rate}×
             </button>
             <button aria-label="定时停止播放" onClick={p.onOpenTimer} className="tap px-3.5 py-2 rounded-full text-[14px] font-semibold flex items-center gap-1.5"
-              style={{ background: p.timerLabel ? 'var(--accent-soft)' : 'rgba(255,255,255,.1)', color: p.timerLabel ? 'var(--accent)' : 'var(--text)' }}>
+              style={{ background: p.timerLabel ? 'var(--accent-soft)' : 'var(--surface-2)', border: '1px solid var(--line)', color: p.timerLabel ? 'var(--accent)' : 'var(--text)' }}>
               <MoonIcon size={16} /> {p.timerLabel ?? '定时'}
             </button>
-            <button onClick={() => goPage(1)} className="tap px-3.5 py-2 rounded-full text-[14px] font-semibold flex items-center gap-1.5" style={{ background: 'rgba(255,255,255,.1)' }}>
+            <button onClick={() => goPage(1)} className="tap px-3.5 py-2 rounded-full text-[14px] font-semibold flex items-center gap-1.5" style={{ background: 'var(--surface-2)', border: '1px solid var(--line)' }}>
               <TextIcon size={16} /> 字幕
             </button>
           </div>
@@ -335,11 +335,11 @@ export function FullPlayer(p: FullPlayerProps) {
             <img src={p.video.thumbnail} alt="" className="w-9 h-9 rounded-lg object-cover" />
             <p className="flex-1 min-w-0 text-[13px] font-semibold truncate">{p.video.title}</p>
             <button onClick={p.onOpenDrill} aria-label={`跟读练习：${p.drill === 'off' ? '关闭' : DRILL_LABEL[p.drill]}`} className="tap px-3 py-1.5 rounded-full text-[12px] font-semibold flex items-center gap-1 flex-shrink-0"
-              style={{ background: p.drill !== 'off' ? 'var(--accent-soft)' : 'rgba(255,255,255,.1)', color: p.drill !== 'off' ? 'var(--accent)' : 'var(--text-2)' }}>
+              style={{ background: p.drill !== 'off' ? 'var(--accent-soft)' : 'var(--surface-2)', border: '1px solid var(--line)', color: p.drill !== 'off' ? 'var(--accent)' : 'var(--text-2)' }}>
               <RepeatIcon size={13} />{DRILL_LABEL[p.drill]}
             </button>
             <button onClick={p.onToggleTranslation} aria-pressed={p.showTranslation} className="tap px-3 py-1.5 rounded-full text-[12px] font-semibold flex-shrink-0"
-              style={{ background: p.showTranslation ? 'var(--accent-soft)' : 'rgba(255,255,255,.1)', color: p.showTranslation ? 'var(--accent)' : 'var(--text-2)' }}>中文翻译</button>
+              style={{ background: p.showTranslation ? 'var(--accent-soft)' : 'var(--surface-2)', border: '1px solid var(--line)', color: p.showTranslation ? 'var(--accent)' : 'var(--text-2)' }}>中文翻译</button>
           </div>
           <div ref={list} className="relative flex-1 min-h-0 overflow-y-auto no-scrollbar py-2 px-1"
             onTouchMove={onUserScroll} onWheel={onUserScroll} {...pressHandlers}
@@ -370,7 +370,7 @@ export function FullPlayer(p: FullPlayerProps) {
           <div className="flex-shrink-0 px-6 pt-2 flex items-center gap-4" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}>
             <button aria-label="重听这一句" onClick={p.onReplaySentence} className="tap"><ReplayIcon size={28} /></button>
             <button aria-label="后退 15 秒" onClick={() => p.onSkip(-15)} className="tap"><BackIcon size={28} /></button>
-            <button aria-label={p.playing ? '暂停播放' : '开始播放'} onClick={p.onToggle} className="tap w-12 h-12 rounded-full flex items-center justify-center" style={{ background: '#fff', color: '#000' }}>
+            <button aria-label={p.playing ? '暂停播放' : '开始播放'} onClick={p.onToggle} className="tap w-12 h-12 rounded-full flex items-center justify-center" style={{ background: 'var(--text)', color: 'var(--bg)' }}>
               {p.playing ? <PauseIcon size={20} /> : <PlayIcon size={20} className="ml-0.5" />}
             </button>
             <button aria-label="前进 30 秒" onClick={() => p.onSkip(30)} className="tap"><ForwardIcon size={28} /></button>
@@ -429,12 +429,12 @@ export function TimerOptions({ activeMinutes, stopAfterCurrent, onPick, onToggle
       <div className="grid grid-cols-3 gap-2.5">
         {TIMER_CHOICES.map(m => (
           <button key={m} onClick={() => onPick(m)} className="tap py-3.5 rounded-2xl text-[15px] font-semibold"
-            style={{ background: activeMinutes === m ? 'var(--accent)' : 'var(--surface-2)', color: activeMinutes === m ? '#000' : 'var(--text)' }}>
+            style={{ background: activeMinutes === m ? 'var(--accent)' : 'var(--surface-2)', color: activeMinutes === m ? '#fff' : 'var(--text)' }}>
             {m < 60 ? `${m} 分钟` : m === 60 ? '1 小时' : '1.5 小时'}
           </button>
         ))}
         <button onClick={onToggleAfterCurrent} aria-pressed={stopAfterCurrent} className="tap py-3.5 rounded-2xl text-[15px] font-semibold"
-          style={{ background: stopAfterCurrent ? 'var(--accent)' : 'var(--surface-2)', color: stopAfterCurrent ? '#000' : 'var(--text)' }}>
+          style={{ background: stopAfterCurrent ? 'var(--accent)' : 'var(--surface-2)', color: stopAfterCurrent ? '#fff' : 'var(--text)' }}>
           放完本集
         </button>
       </div>

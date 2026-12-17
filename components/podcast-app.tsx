@@ -20,7 +20,7 @@ const channelOf = (video: Video) => channels.find(c => c.id === video.channel) ?
 const SPEEDS = [0.8, 1, 1.2, 1.5, 2]
 const RAW_AUDIO_BASE = process.env.NEXT_PUBLIC_AUDIO_BASE || '/audio/'
 const AUDIO_BASE = RAW_AUDIO_BASE.endsWith('/') ? RAW_AUDIO_BASE : RAW_AUDIO_BASE + '/'
-const DEFAULT_TINT = '60 42 96'
+const DEFAULT_TINT = '112 76 58'
 // .mp4 is cached at the CDN edge (the file is the same m4a); bump v to invalidate every cached episode.
 const AUDIO_VERSION = '1'
 const audioUrl = (id: string) => AUDIO_BASE + encodeURIComponent(id) + (AUDIO_BASE.startsWith('http') ? `.mp4?v=${AUDIO_VERSION}` : '.m4a')
@@ -166,6 +166,15 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
     } catch {}
     setHydrated(true)
   }, [])
+
+  useEffect(() => {
+    if (!hydrated) return
+    const el = document.getElementById('splash')
+    if (!el) return
+    el.classList.add('gone')
+    const t = setTimeout(() => el.remove(), 500)
+    return () => clearTimeout(t)
+  }, [hydrated])
 
   useEffect(() => { if (hydrated) try { localStorage.setItem('podcast-translation', showTranslation ? '1' : '0') } catch {} }, [showTranslation, hydrated])
   useEffect(() => { if (hydrated) try { localStorage.setItem('podcast-speed', String(rate)) } catch {} }, [rate, hydrated])
@@ -871,7 +880,7 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
               <button className="tap flex-1 py-3 rounded-2xl font-semibold" style={{ background: 'var(--surface-2)', color: 'var(--text-2)' }}
                 onClick={() => { saveNote(current.id, ''); closeSheet() }}>删除</button>
             )}
-            <button className="tap flex-1 py-3 rounded-2xl font-semibold" style={{ background: 'var(--accent)', color: '#000' }}
+            <button className="tap flex-1 py-3 rounded-2xl font-semibold" style={{ background: 'var(--accent)', color: '#fff' }}
               onClick={() => { saveNote(current.id, noteText); closeSheet() }}>保存</button>
           </div>
         </Sheet>
@@ -899,7 +908,7 @@ export default function PodcastApp({ initialVideos }: { initialVideos: Record<st
             className="w-full rounded-xl p-3 mt-1.5 outline-none" style={{ background: 'var(--surface-2)', color: 'var(--text)' }} />
           <p role="status" className="text-[13px] mt-2" style={{ color: 'var(--text-2)' }}>{sync.status}</p>
           <div className="flex flex-wrap gap-2.5 mt-3">
-            <button className="tap rounded-xl px-4 py-2.5 font-semibold" style={{ background: 'var(--accent)', color: '#000' }} onClick={() => sync.configureSecret(secretInput)}>{sync.secret ? '更换口令' : '开启同步'}</button>
+            <button className="tap rounded-xl px-4 py-2.5 font-semibold" style={{ background: 'var(--accent)', color: '#fff' }} onClick={() => sync.configureSecret(secretInput)}>{sync.secret ? '更换口令' : '开启同步'}</button>
             {sync.secret && <button className="tap rounded-xl px-4 py-2.5" style={{ background: 'var(--surface-2)' }} onClick={() => { void syncNow(false, true) }}>立即同步</button>}
             {sync.secret && <button className="tap rounded-xl px-4 py-2.5" style={{ background: 'var(--surface-2)' }} onClick={() => { sync.configureSecret(''); setSecretInput('') }}>关闭同步</button>}
           </div>
