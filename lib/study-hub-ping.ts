@@ -3,6 +3,7 @@ const BASE = process.env.NEXT_PUBLIC_STUDY_HUB_URL
 const TOKEN = process.env.NEXT_PUBLIC_STUDY_HUB_PING_TOKEN
 const PENDING_KEY = 'study-hub-pending-v1'
 const MAX_PENDING = 500
+const MAX_PER_FLUSH = 20
 
 interface Ping { pingId: string; episodeId: string; episodeTitle: string; seconds: number; at: number }
 
@@ -34,7 +35,13 @@ export function reportListening(episodeId: string, episodeTitle: string, seconds
   }
   const pending = [...readPending(), ping]
   writePending(pending)
-  for (const p of pending) if (!inFlight.has(p.pingId)) void send(p)
+  // A few per flush: a long offline backlog must not fire hundreds of keepalive requests at once
+  // (the browser caps keepalive bodies in flight at 64 KB and drops the rest).
+  let sent = 0
+  for (const p of pending) {
+    if (sent >= MAX_PER_FLUSH) break
+    if (!inFlight.has(p.pingId)) { sent++; void send(p) }
+  }
 }
 
 async function send(ping: Ping) {
@@ -47,6 +54,7 @@ async function send(ping: Ping) {
       body: JSON.stringify({ token: TOKEN, ...ping }),
       keepalive: true,
     })
-    if (res.ok || res.status === 400) writePending(readPending().filter(p => p.pingId !== ping.pingId))
+    // 400: malformed, 429: the day's listening cap is reached. Neither gets better by retrying.
+    if (res.ok || res.status === 400 || res.status === 429) writePending(readPending().filter(p => p.pingId !== ping.pingId))
   } catch {} finally { inFlight.delete(ping.pingId) }
 }
