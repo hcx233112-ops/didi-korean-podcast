@@ -4,12 +4,16 @@ export function createProgressSaver(
 ) {
   let lastSavedAt = -Infinity
   let lastId: string | null = null
-  return (audio: { currentTime: number; duration: number }, id: string, force = false) => {
+  let lastPosition = -1
+  return (audio: { currentTime: number; duration: number; paused?: boolean }, id: string, force = false) => {
     if (!Number.isFinite(audio.currentTime) || !Number.isFinite(audio.duration) || audio.duration <= 0) return
+    // An idle player may hold an older position than the latest cloud pull.
+    if (audio.paused && id === lastId && audio.currentTime === lastPosition) return
     const time = now()
     if (!force && id === lastId && time - lastSavedAt < 5000) return
     save(id, Math.max(0, Math.min(audio.currentTime, audio.duration)), audio.duration)
     lastSavedAt = time
+    lastPosition = audio.currentTime
     lastId = id
   }
 }

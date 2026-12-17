@@ -59,7 +59,7 @@ export function validateSyncData(
     }
   }
   const phrases = Object.entries((value.phrases ?? {}) as Record<string, unknown>)
-  if (limits && phrases.length > MAX_RECORDS) throw new RangeError('Too many sync records')
+  let savedCount = 0
   for (const [id, item] of phrases) {
     if (!PHRASE_ID.test(id) || !record(item) || !timestamp(item.updatedAt) || typeof item.value !== 'boolean'
       || typeof item.start !== 'number' || typeof item.end !== 'number' || !Number.isFinite(item.start) || !Number.isFinite(item.end)
@@ -69,6 +69,7 @@ export function validateSyncData(
       if (lenient) continue
       throw new Error('Invalid phrase')
     }
+    if (limits && item.value && ++savedCount > MAX_RECORDS) throw new RangeError('Too many sync records')
     output.phrases[id] = { value: item.value, updatedAt: item.updatedAt, start: item.start, end: item.end, text: item.text, zh: item.zh }
   }
   return output

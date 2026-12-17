@@ -40,6 +40,29 @@ function harness() {
   const {usePodcastSync}=moduleWithReact(react)
   return {render(){cursor=0;const api=usePodcastSync();for(const fn of effects.splice(0)){const cleanup=fn();if(cleanup)cleanups.push(cleanup)}return api},strictRefresh(){cleanups.splice(0).forEach(fn=>fn());for(const fn of effectFns){const cleanup=fn();if(cleanup)cleanups.push(cleanup)}},cleanup(){cleanups.splice(0).forEach(fn=>fn())}}
 }
+test('paused saves preserve synced progress and reset until playback advances', () => {
+  const original = {localStorage: global.localStorage, window: global.window}
+  global.localStorage = storage()
+  global.window = {addEventListener(){}, removeEventListener(){}}
+  const app = harness()
+  try {
+    const api = app.render()
+    const save = require('../lib/player-runtime.ts').createProgressSaver(api.saveProgress)
+    const audio = {currentTime: 60, duration: 1200, paused: true}
+    save(audio, id, true)
+    api.saveProgress(id, 600, 1200)
+    save(audio, id, true)
+    assert.equal(api.getProgress(id).pos, 600)
+    api.resetProgress(id)
+    audio.currentTime = 0
+    save(audio, id, true)
+    assert.equal(api.getProgress(id), null)
+    audio.currentTime = 12
+    save(audio, id, true)
+    assert.equal(api.getProgress(id).pos, 12)
+  } finally { app.cleanup(); Object.assign(global, original) }
+})
+
 test('local mode makes no cloud requests and explicit edits preserve deletion tombstones', async () => {
   const original={localStorage:global.localStorage,window:global.window,fetch:global.fetch}
   global.localStorage=storage();global.window={addEventListener(){},removeEventListener(){}}
@@ -134,7 +157,7 @@ test('a device holding more records than the cloud allows keeps them instead of 
   assert.equal(Object.keys(local.phrases).length, 2001)
 })
 
-test('a full sentence book forgets its oldest removal to make room, and refuses once every slot is a saved sentence', async () => {
+test('a full sentence book retains removals without charging them against capacity, and refuses once every slot is a saved sentence', async () => {
   const original={localStorage:global.localStorage,window:global.window,fetch:global.fetch}
   const phrase = (value, updatedAt) => ({ value, updatedAt, start: 1, end: 2, text: value ? 'x' : '', zh: '' })
   const saved = { version: 2, favorites: {}, progress: {}, phrases: {} }
@@ -147,8 +170,10 @@ test('a full sentence book forgets its oldest removal to make room, and refuses 
     let api=app.render()
     assert.equal(api.setPhrase(`${id}@5000`, { value: true, start: 50, end: 51, text: 'new', zh: '' }), true)
     let stored=JSON.parse(localStorage.getItem('podcast-sync-v2')).phrases
-    assert.equal(Object.keys(stored).length, 2000)
-    assert.equal(stored[`${id}@9999`], undefined)
+    assert.equal(Object.keys(stored).length, 2001)
+    sync.validateSyncData(JSON.parse(localStorage.getItem("podcast-sync-v2")))
+    assert.equal(stored[`${id}@9999`].value, false)
+    assert.equal(api.setPhrase(`${id}@9999`, { value: true, start: 1, end: 2, text: 'x', zh: '' }), false)
     api=app.render()
     assert.equal(api.setPhrase(`${id}@6000`, { value: true, start: 60, end: 61, text: 'more', zh: '' }), false)
     assert.equal(api.setPhrase(`${id}@0`, { value: false, start: 1, end: 2, text: '', zh: '' }), true)

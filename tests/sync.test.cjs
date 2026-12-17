@@ -135,7 +135,7 @@ test('data from clients without sentences stays valid, and malformed sentences a
 
 test('more records than the cloud allows are refused as too large, but stay readable on the device', async () => {
   const data = emptySyncData()
-  for (let i = 0; i < 2001; i++) data.phrases[`${id}@${i}`] = { value: false, updatedAt: 10, start: 0, end: 0, text: '', zh: '' }
+  for (let i = 0; i < 2001; i++) data.phrases[`${id}@${i}`] = { value: true, updatedAt: 10, start: 0, end: 0, text: 'x', zh: '' }
   assert.throws(() => validateSyncData(data), RangeError)
   assert.equal(Object.keys(validateSyncData(data, Date.now(), { limits: false }).phrases).length, 2001)
   process.env.PODCAST_SYNC_SECRET = 'a'.repeat(32)

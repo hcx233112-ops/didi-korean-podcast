@@ -76,6 +76,14 @@ test('actual Lua preserves newer deletions and rejects oversized merged states b
   const full = execute(script, old, added)
   assert.deepEqual(full.saved, old)
   assert.match(full.result.error, /SYNC_CAPACITY/)
+  const book = emptySyncData(), replacement = emptySyncData()
+  for (let i = 0; i < 2000; i++) book.phrases[`abcdefghijk@${i}`] = { value: true, updatedAt: 10 }
+  replacement.phrases['abcdefghijk@2000'] = { value: true, updatedAt: 20 }
+  assert.match(execute(script, book, replacement).result.error, /SYNC_CAPACITY/)
+  replacement.phrases['abcdefghijk@0'] = { value: false, updatedAt: 20 }
+  const merged = execute(script, book, replacement).saved.phrases
+  assert.equal(merged['abcdefghijk@0'].value, false)
+  assert.equal(merged['abcdefghijk@2000'].value, true)
   const largeOld = emptySyncData(), largeAdded = emptySyncData()
   for (let i = 0; i < 1200; i++) {
     const destination = i < 600 ? largeOld : largeAdded

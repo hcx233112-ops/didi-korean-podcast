@@ -47,7 +47,9 @@ if not cjson.encode_empty_table_as_object then
 end
 for _, kind in ipairs({'favorites', 'progress', 'phrases'}) do
   local count = 0
-  for _ in pairs(state[kind]) do count = count + 1 end
+  for _, item in pairs(state[kind]) do
+    if kind ~= 'phrases' or item.value then count = count + 1 end
+  end
   if count > 2000 then return redis.error_reply('SYNC_CAPACITY records') end
 end
 if string.len(encoded) > 524288 then return redis.error_reply('SYNC_CAPACITY bytes') end

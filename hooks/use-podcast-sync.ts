@@ -190,6 +190,7 @@ export function usePodcastSync() {
     const dur = Math.min(MAX_DURATION, Math.floor(duration))
     const pos = Math.floor(Math.max(0, Math.min(position, dur)))
     const existing = dataRef.current.progress[id]
+    if (existing?.deleted && pos === 0) return
     if (existing && !existing.deleted && existing.pos === pos && existing.dur === dur) return
     const next = dataRef.current
     apply({ ...next, progress: { ...next.progress, [id]: { pos, dur, updatedAt: timestamp() } } }, true)
@@ -202,17 +203,11 @@ export function usePodcastSync() {
   }, [apply])
 
   /** Saves (value) or removes a sentence; a removal keeps only a tombstone so older devices cannot revive it. */
-  /** False when the book is full: the cloud keeps at most MAX_RECORDS sentences, removed ones included. */
   const setPhrase = useCallback((key: string, record: Omit<PhraseRecord, 'updatedAt'>) => {
     if (!PHRASE_ID.test(key)) return false
     const next = dataRef.current
     const phrases = { ...next.phrases }
-    if (!(key in phrases) && Object.keys(phrases).length >= MAX_RECORDS) {
-      // Make room by forgetting the oldest removal; a book full of saved sentences takes no more.
-      const oldest = Object.entries(phrases).filter(([, p]) => !p.value).sort((a, b) => a[1].updatedAt - b[1].updatedAt)[0]
-      if (!oldest || !record.value) return false
-      delete phrases[oldest[0]]
-    }
+    if (record.value && !phrases[key]?.value && Object.values(phrases).filter(p => p.value).length >= MAX_RECORDS) return false
     const item = record.value ? record : { ...record, text: '', zh: '' }
     apply({ ...next, phrases: { ...phrases, [key]: { ...item, updatedAt: timestamp() } } }, true)
     return true
