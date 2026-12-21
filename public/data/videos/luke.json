@@ -3,6 +3,13 @@
   "channelName": "Luke's English Podcast",
   "videos": [
     {
+      "id": "ZNm_T-FobyA",
+      "title": "Is it Christmas, or is it AI?",
+      "published": "2026-12-21",
+      "thumbnail": "https://i.ytimg.com/vi/ZNm_T-FobyA/mqdefault.jpg",
+      "duration": 9710
+    },
+    {
       "id": "rvD8fPlZVxU",
       "title": "My Dad Wrote a New Book about English History",
       "published": "2026-12-14",
@@ -1044,13 +1051,6 @@
       "published": "2024-02-02",
       "thumbnail": "https://i.ytimg.com/vi/D3miYKijg84/mqdefault.jpg",
       "duration": 2565
-    },
-    {
-      "id": "2PVztZA_T-0",
-      "title": "The Lying Game #9 with Amber & Paul",
-      "published": "2024-01-29",
-      "thumbnail": "https://i.ytimg.com/vi/2PVztZA_T-0/mqdefault.jpg",
-      "duration": 6940
     }
   ]
 }
