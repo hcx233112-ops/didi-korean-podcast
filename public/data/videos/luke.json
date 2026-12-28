@@ -3,6 +3,13 @@
   "channelName": "Luke's English Podcast",
   "videos": [
     {
+      "id": "nVvp9E4FslQ",
+      "title": "WORLD NEWS QUIZ 2026",
+      "published": "2026-12-28",
+      "thumbnail": "https://i.ytimg.com/vi/nVvp9E4FslQ/mqdefault.jpg",
+      "duration": 7366
+    },
+    {
       "id": "ZNm_T-FobyA",
       "title": "Is it Christmas, or is it AI?",
       "published": "2026-12-21",
@@ -1044,13 +1051,6 @@
       "published": "2024-02-06",
       "thumbnail": "https://i.ytimg.com/vi/xirOA8iJ8rY/mqdefault.jpg",
       "duration": 5143
-    },
-    {
-      "id": "D3miYKijg84",
-      "title": "1 Million Subscribers",
-      "published": "2024-02-02",
-      "thumbnail": "https://i.ytimg.com/vi/D3miYKijg84/mqdefault.jpg",
-      "duration": 2565
     }
   ]
 }
